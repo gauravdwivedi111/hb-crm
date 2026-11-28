@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:seed": "tsx prisma/seed.ts",
+    "db:clean": "tsx scripts/clean-test-data.ts",
     "test:enquiry": "tsx scripts/test-enquiry-access.ts",
     "test:append-only": "tsx scripts/test-append-only.ts",
     "test:followup": "tsx scripts/test-followup-module.ts",
