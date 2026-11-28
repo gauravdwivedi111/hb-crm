@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: hb-crm-backend
+    name: hb-crm-api
     runtime: node
     plan: free
     region: singapore

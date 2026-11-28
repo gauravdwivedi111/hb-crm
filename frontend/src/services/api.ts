@@ -50,7 +50,9 @@ import {
   UpdateSalesOrderPaymentPayload,
 } from '../types/api.types';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001';
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? 'https://hb-crm-api.onrender.com' : 'http://localhost:5001');
 
 // In-memory access token storage (never localStorage or sessionStorage)
 let inMemoryAccessToken: string | null = null;
