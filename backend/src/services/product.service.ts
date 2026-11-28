@@ -450,7 +450,7 @@ export class ProductService {
       'Status',
     ];
 
-    const escapeCsv = (val: any) => {
+    const escapeCsv = (val: unknown) => {
       if (val === null || val === undefined) return '';
       const str = String(val).replace(/"/g, '""');
       return `"${str}"`;

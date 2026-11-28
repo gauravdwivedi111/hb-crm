@@ -11,11 +11,11 @@ importRouter.use(requireAuth);
 /**
  * POST /import/enquiries
  * Bulk upload and import enquiries from a CSV file.
- * Role-gated: Manager+ (ADMIN, DGM, AGM, MANAGER) only.
+ * Role-gated: Manager+ (ADMIN, MANAGER) only.
  */
 importRouter.post(
   '/enquiries',
-  requireRole(Role.ADMIN, Role.DGM, Role.AGM, Role.MANAGER),
+  requireRole(Role.ADMIN, Role.MANAGER),
   uploadSingleAttachment,
   (req, res, next) => {
     importController.importEnquiries(req, res, next);

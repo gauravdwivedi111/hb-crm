@@ -49,3 +49,6 @@ coverage/
 .stylelintcache
 *.tsbuildinfo
 .turbo
+
+# Reference documents
+*.pdf

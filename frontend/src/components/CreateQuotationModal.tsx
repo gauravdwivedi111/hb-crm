@@ -13,6 +13,7 @@ import {
   Phone,
   MessageSquare,
   Loader2,
+  AlertTriangle,
 } from 'lucide-react';
 import { api } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -23,6 +24,7 @@ import {
   CreateQuotationPayload,
   Product,
 } from '../types/api.types';
+import { calculateDocumentFinancials } from '../utils/taxCalculator';
 
 interface CreateQuotationModalProps {
   isOpen: boolean;
@@ -33,6 +35,28 @@ interface CreateQuotationModalProps {
 }
 
 const GST_RATES = [0, 5, 12, 18, 28];
+const STANDARD_UNITS = ['Pcs', 'Kg', 'Ltr', 'Box', 'Bag', 'Lot', 'Mtr', 'Sq.Ft'];
+
+const INDIAN_STATES = [
+  { code: '27', name: 'Maharashtra' },
+  { code: '24', name: 'Gujarat' },
+  { code: '07', name: 'Delhi' },
+  { code: '29', name: 'Karnataka' },
+  { code: '33', name: 'Tamil Nadu' },
+  { code: '09', name: 'Uttar Pradesh' },
+  { code: '06', name: 'Haryana' },
+  { code: '08', name: 'Rajasthan' },
+  { code: '19', name: 'West Bengal' },
+  { code: '23', name: 'Madhya Pradesh' },
+  { code: '36', name: 'Telangana' },
+  { code: '37', name: 'Andhra Pradesh' },
+  { code: '03', name: 'Punjab' },
+  { code: '04', name: 'Chandigarh' },
+  { code: '32', name: 'Kerala' },
+  { code: '21', name: 'Odisha' },
+  { code: '10', name: 'Bihar' },
+  { code: '30', name: 'Goa' },
+];
 
 export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
   isOpen,
@@ -49,9 +73,15 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
   const [enquiryError, setEnquiryError] = useState<string | null>(null);
   const [loadedEnquiry, setLoadedEnquiry] = useState<Enquiry | null>(null);
 
+  // Document Type & Place of Supply
+  const [documentType, setDocumentType] = useState<'QUOTATION' | 'PROFORMA_INVOICE' | 'TAX_INVOICE'>('QUOTATION');
+  const [placeOfSupplyStateCode, setPlaceOfSupplyStateCode] = useState<string>('27');
+  const [placeOfSupplyName, setPlaceOfSupplyName] = useState<string>('Maharashtra');
+  const [applyRoundOff, setApplyRoundOff] = useState<boolean>(true);
+
   // Line items state
   const [items, setItems] = useState<QuotationLineItem[]>([
-    { description: '', quantity: 1, unitPrice: 0, taxRate: 18, amount: 0 },
+    { description: '', quantity: 1, unitPrice: 0, taxRate: 18, amount: 0, unit: 'Pcs', hsnCode: '39172110' },
   ]);
 
   // Product Catalog Autocomplete State
@@ -86,10 +116,25 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
       setLoadedEnquiry(null);
       setEnquiryError(null);
       setSubmitError(null);
-      setItems([{ description: '', quantity: 1, unitPrice: 0, taxRate: 18, amount: 0 }]);
+      setItems([{ description: '', quantity: 1, unitPrice: 0, taxRate: 18, amount: 0, unit: 'Pcs', hsnCode: '39172110' }]);
       setNotes('');
+      setPlaceOfSupplyStateCode('27');
+      setPlaceOfSupplyName('Maharashtra');
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialEnquiryCode, initialEnquiryId]);
+
+  const updatePlaceOfSupplyFromEnquiry = (enq: Enquiry) => {
+    const gstin = enq.gstNumber || enq.customer?.gstNumber;
+    if (gstin && gstin.trim().length >= 2) {
+      const code = gstin.trim().substring(0, 2);
+      const matched = INDIAN_STATES.find((s) => s.code === code);
+      if (matched) {
+        setPlaceOfSupplyStateCode(matched.code);
+        setPlaceOfSupplyName(matched.name);
+      }
+    }
+  };
 
   const fetchEnquiryById = async (id: string) => {
     setIsFetchingEnquiry(true);
@@ -97,6 +142,7 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
     try {
       const enq = await api.enquiries.getById(id);
       setLoadedEnquiry(enq);
+      updatePlaceOfSupplyFromEnquiry(enq);
       if (enq.enquiryCode) {
         setEnquiryCode(enq.enquiryCode);
       }
@@ -108,6 +154,8 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
             unitPrice: enq.expectedValue ? Number(enq.expectedValue) : 0,
             taxRate: 18,
             amount: enq.expectedValue ? Number(enq.expectedValue) : 0,
+            unit: 'Pcs',
+            hsnCode: '39172110',
           },
         ]);
       }
@@ -128,6 +176,7 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
     try {
       const enq = await api.enquiries.getByCode(clean);
       setLoadedEnquiry(enq);
+      updatePlaceOfSupplyFromEnquiry(enq);
 
       // Pre-fill first item if product is specified on enquiry
       if (enq.product && items.length === 1 && !items[0].description) {
@@ -139,6 +188,8 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
             unitPrice: val,
             taxRate: 18,
             amount: val,
+            unit: 'Pcs',
+            hsnCode: '39172110',
           },
         ]);
       }
@@ -151,7 +202,7 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
   };
 
   // Item handlers
-  const handleItemChange = (index: number, field: keyof QuotationLineItem, value: any) => {
+  const handleItemChange = (index: number, field: keyof QuotationLineItem, value: string | number) => {
     setItems((prev) => {
       const next = [...prev];
       const item = { ...next[index], [field]: value };
@@ -192,6 +243,7 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
       target.taxRate = Number(p.taxRate) || 18;
       target.hsn = p.hsnCode || '39172110';
       target.hsnCode = p.hsnCode || '39172110';
+      target.unit = p.unit || 'Pcs';
       const qty = Number(target.quantity) || 1;
       target.amount = qty * target.unitPrice;
       next[index] = target;
@@ -204,7 +256,7 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
   const handleAddItem = () => {
     setItems((prev) => [
       ...prev,
-      { description: '', quantity: 1, unitPrice: 0, taxRate: 18, amount: 0 },
+      { description: '', quantity: 1, unitPrice: 0, taxRate: 18, amount: 0, unit: 'Pcs', hsnCode: '39172110' },
     ]);
   };
 
@@ -213,13 +265,25 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
     setItems((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Totals calculation
-  const subtotal = items.reduce((acc, item) => acc + (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0), 0);
-  const totalTax = items.reduce((acc, item) => {
-    const lineTotal = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0);
-    return acc + lineTotal * ((Number(item.taxRate) || 0) / 100);
-  }, 0);
-  const grandTotal = subtotal + totalTax;
+  // Decimal Financial Calculation Engine
+  const liveCalculation = calculateDocumentFinancials({
+    items: items.map((it) => ({
+      description: it.description,
+      hsnCode: it.hsnCode || it.hsn,
+      quantity: Number(it.quantity) || 0,
+      unitPrice: Number(it.unitPrice) || 0,
+      taxRate: Number(it.taxRate) || 0,
+      unit: it.unit || 'Pcs',
+    })),
+    placeOfSupplyStateCode,
+    placeOfSupplyName,
+    customerGstin: loadedEnquiry?.gstNumber || loadedEnquiry?.customer?.gstNumber || undefined,
+    applyRoundOff,
+  });
+
+  const subtotal = liveCalculation.subtotal;
+  const totalTax = liveCalculation.totalTax;
+  const grandTotal = liveCalculation.grandTotal;
 
   // Format WhatsApp message text
   const buildWhatsAppText = (quotationNumber?: string, quotationId?: string) => {
@@ -231,12 +295,22 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
 
     const itemLines = items
       .filter((i) => i.description.trim())
-      .map((i, idx) => `  ${idx + 1}. *${i.description}* (Qty: ${i.quantity}) - ₹${(i.quantity * i.unitPrice).toLocaleString('en-IN')}`)
+      .map(
+        (i, idx) =>
+          `  ${idx + 1}. *${i.description}* (HSN: ${i.hsnCode || '39172110'} | Qty: ${i.quantity} ${i.unit || 'Pcs'}) - ₹${(Number(i.quantity) * Number(i.unitPrice)).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
+      )
       .join('\n');
+
+    const docTitle =
+      documentType === 'QUOTATION'
+        ? 'COMMERCIAL QUOTATION'
+        : documentType === 'PROFORMA_INVOICE'
+        ? 'PROFORMA INVOICE'
+        : 'TAX INVOICE';
 
     return [
       `*HB POLYTECH INDUSTRIES*`,
-      `*COMMERCIAL QUOTATION / PROFORMA INVOICE*`,
+      `*${docTitle}*`,
       `--------------------------------`,
       `*Quotation Ref:* ${qNum}`,
       `*Enquiry Ref:* ${code}`,
@@ -247,9 +321,15 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
       pdfLink ? `📄 *Download / View Official Formatted PDF:*\n${pdfLink}\n` : '',
       `*Itemized Pricing:*\n${itemLines}`,
       '',
-      `*Subtotal:* ₹${subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
-      `*GST / Tax:* ₹${totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
-      `*Grand Total:* ₹${grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })} (Incl. GST)`,
+      `*Taxable Subtotal:* ₹${subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+      !liveCalculation.isInterState
+        ? `*CGST:* ₹${liveCalculation.cgstTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}\n*${liveCalculation.isUnionTerritory ? 'UTGST' : 'SGST'}:* ₹${(liveCalculation.isUnionTerritory ? liveCalculation.utgstTotal : liveCalculation.sgstTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}`
+        : `*IGST:* ₹${liveCalculation.igstTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+      liveCalculation.roundOff !== 0
+        ? `*Round Off:* ${liveCalculation.roundOff >= 0 ? `+₹${liveCalculation.roundOff.toFixed(2)}` : `-₹${Math.abs(liveCalculation.roundOff).toFixed(2)}`}`
+        : null,
+      `*Grand Total:* ₹${grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`,
+      `*(${liveCalculation.amountInWords})*`,
       '',
       `*Bank Details for Payment:*`,
       `AXIS BANK | A/C: 921030005804008 | Branch: RAVET | IFSC: UTIB0003144 | HB POLYTECH INDUSTRIES`,
@@ -275,6 +355,11 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
       return;
     }
 
+    if (liveCalculation.validationErrors.length > 0) {
+      setSubmitError(`Please fix errors: ${liveCalculation.validationErrors.join(', ')}`);
+      return;
+    }
+
     setSubmitError(null);
     setIsSubmitting(true);
 
@@ -285,11 +370,25 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
       const payload: CreateQuotationPayload = {
         enquiryId: loadedEnquiry.id,
         enquiryCode: loadedEnquiry.enquiryCode || undefined,
-        items: validItems,
+        items: validItems.map((it) => ({
+          ...it,
+          quantity: Number(it.quantity) || 0,
+          unitPrice: Number(it.unitPrice) || 0,
+          taxRate: Number(it.taxRate) || 0,
+          unit: it.unit || 'Pcs',
+          hsnCode: it.hsnCode || it.hsn || '39172110',
+        })),
         subtotal,
         taxAmount: totalTax,
         totalAmount: grandTotal,
         amount: grandTotal,
+        documentType,
+        placeOfSupplyStateCode,
+        placeOfSupplyName,
+        customerGstin: loadedEnquiry.customer?.gstNumber || loadedEnquiry.gstNumber || null,
+        billingAddress: loadedEnquiry.customer?.location || loadedEnquiry.location || null,
+        shippingAddress: loadedEnquiry.customer?.location || loadedEnquiry.location || null,
+        applyRoundOff,
         terms,
         notes,
         validUntil: validUntilDate.toISOString(),
@@ -301,10 +400,7 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
       const created = await api.quotations.create(payload, loadedEnquiry.id);
 
       if (sendViaWhatsApp) {
-        // Mark as sent in CRM
         await api.quotations.markWhatsAppSent(created.id);
-
-        // Open WhatsApp
         const rawPhone = loadedEnquiry.phone || loadedEnquiry.customer?.phone || '';
         const cleanPhone = rawPhone.replace(/[^0-9]/g, '');
         const messageText = buildWhatsAppText(created.quotationNumber || undefined, created.id);
@@ -338,9 +434,9 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
               <Calculator className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Generate Quotation</h2>
+              <h2 className="text-lg font-bold text-slate-900">Generate Quotation / Invoice</h2>
               <p className="text-xs text-slate-500">
-                Auto-pull lead details using Enquiry Code and dispatch via WhatsApp
+                GST-compliant commercial quotation, proforma invoice, or tax invoice
               </p>
             </div>
           </div>
@@ -362,10 +458,76 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
             </div>
           )}
 
-          {/* Section 1: Enquiry Reference Code & Auto-Fetch */}
+          {/* Section 1: Document Type & Place of Supply */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Document Type
+              </label>
+              <div className="flex rounded-lg border border-slate-300 bg-white p-0.5 text-xs font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setDocumentType('QUOTATION')}
+                  className={`flex-1 py-1.5 rounded-md transition-all cursor-pointer ${
+                    documentType === 'QUOTATION'
+                      ? 'bg-brand-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Quotation
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDocumentType('PROFORMA_INVOICE')}
+                  className={`flex-1 py-1.5 rounded-md transition-all cursor-pointer ${
+                    documentType === 'PROFORMA_INVOICE'
+                      ? 'bg-brand-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Proforma
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDocumentType('TAX_INVOICE')}
+                  className={`flex-1 py-1.5 rounded-md transition-all cursor-pointer ${
+                    documentType === 'TAX_INVOICE'
+                      ? 'bg-brand-600 text-white shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  Tax Invoice
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5">
+                Place of Supply (GST Treatment)
+              </label>
+              <select
+                value={placeOfSupplyStateCode}
+                onChange={(e) => {
+                  const code = e.target.value;
+                  setPlaceOfSupplyStateCode(code);
+                  const st = INDIAN_STATES.find((s) => s.code === code);
+                  if (st) setPlaceOfSupplyName(st.name);
+                }}
+                className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer"
+              >
+                {INDIAN_STATES.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.code} - {s.name} {s.code === '27' ? '(Intra-State CGST+SGST)' : '(Inter-State IGST)'}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Section 2: Enquiry Reference Code & Auto-Fetch */}
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-3">
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-              1. Enquiry Reference Code *
+              Enquiry Reference Code *
             </label>
             <div className="flex gap-2.5">
               <div className="relative flex-1">
@@ -452,11 +614,11 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
             )}
           </div>
 
-          {/* Section 2: Line Items Builder */}
+          {/* Section 3: Line Items Builder */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                2. Quotation Line Items *
+                Quotation Line Items *
               </label>
               <button
                 type="button"
@@ -474,6 +636,7 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
                     <th className="py-2.5 px-3">Item Description *</th>
                     <th className="py-2.5 px-2 w-24">HSN / SAC</th>
                     <th className="py-2.5 px-2 w-16">Qty</th>
+                    <th className="py-2.5 px-2 w-16">Unit</th>
                     <th className="py-2.5 px-3 w-28">Unit Price (₹)</th>
                     <th className="py-2.5 px-2 w-24">GST Rate</th>
                     <th className="py-2.5 px-3 w-28 text-right">Amount (₹)</th>
@@ -565,11 +728,25 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
                         <td className="p-2">
                           <input
                             type="number"
-                            min="1"
+                            min="0.01"
+                            step="0.01"
                             value={item.quantity}
                             onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
                             className="w-full px-2 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-center focus:outline-none focus:ring-1 focus:ring-brand-500"
                           />
+                        </td>
+                        <td className="p-2">
+                          <select
+                            value={item.unit || 'Pcs'}
+                            onChange={(e) => handleItemChange(idx, 'unit', e.target.value)}
+                            className="w-full px-1.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-1 focus:ring-brand-500"
+                          >
+                            {STANDARD_UNITS.map((u) => (
+                              <option key={u} value={u}>
+                                {u}
+                              </option>
+                            ))}
+                          </select>
                         </td>
                         <td className="p-2">
                           <input
@@ -615,24 +792,82 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
                 </tbody>
               </table>
 
+              {/* HSN & Compliance Notices */}
+              {liveCalculation.validationWarnings.length > 0 && (
+                <div className="p-2.5 bg-amber-50 border-t border-amber-200 text-amber-900 text-xs space-y-1">
+                  <div className="font-semibold flex items-center gap-1.5 text-amber-800">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>Compliance & Classification Notices:</span>
+                  </div>
+                  <ul className="list-disc list-inside text-[11px] space-y-0.5">
+                    {liveCalculation.validationWarnings.map((w, idx) => (
+                      <li key={idx}>{w}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {/* Totals Summary Footer */}
               <div className="bg-slate-50/80 p-4 border-t border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-                <div className="text-xs text-slate-500">
-                  Total items: <span className="font-semibold text-slate-700">{items.length}</span>
+                <div className="text-xs text-slate-500 space-y-1">
+                  <div>
+                    Total items: <span className="font-semibold text-slate-700">{items.length}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="createModalRoundOff"
+                      checked={applyRoundOff}
+                      onChange={(e) => setApplyRoundOff(e.target.checked)}
+                      className="rounded text-brand-600 border-slate-300"
+                    />
+                    <label htmlFor="createModalRoundOff" className="text-slate-700 font-medium cursor-pointer">
+                      Round Off to nearest Rupee
+                    </label>
+                  </div>
                 </div>
-                <div className="space-y-1.5 text-right w-full sm:w-auto">
-                  <div className="flex justify-between sm:justify-end gap-6 text-xs text-slate-600">
-                    <span>Subtotal:</span>
+
+                <div className="space-y-1 text-right w-full sm:w-auto text-xs">
+                  <div className="flex justify-between sm:justify-end gap-6 text-slate-600">
+                    <span>Taxable Subtotal:</span>
                     <span className="font-mono font-semibold">
                       ₹{subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </span>
                   </div>
-                  <div className="flex justify-between sm:justify-end gap-6 text-xs text-slate-600">
-                    <span>Estimated GST:</span>
-                    <span className="font-mono font-semibold text-amber-700">
-                      ₹{totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                    </span>
-                  </div>
+
+                  {!liveCalculation.isInterState ? (
+                    <>
+                      <div className="flex justify-between sm:justify-end gap-6 text-slate-600">
+                        <span>CGST:</span>
+                        <span className="font-mono font-semibold">
+                          ₹{liveCalculation.cgstTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="flex justify-between sm:justify-end gap-6 text-slate-600">
+                        <span>{liveCalculation.isUnionTerritory ? 'UTGST:' : 'SGST:'}</span>
+                        <span className="font-mono font-semibold">
+                          ₹{(liveCalculation.isUnionTerritory ? liveCalculation.utgstTotal : liveCalculation.sgstTotal).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex justify-between sm:justify-end gap-6 text-slate-600">
+                      <span>IGST:</span>
+                      <span className="font-mono font-semibold">
+                        ₹{liveCalculation.igstTotal.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                  )}
+
+                  {liveCalculation.roundOff !== 0 && (
+                    <div className="flex justify-between sm:justify-end gap-6 text-slate-600">
+                      <span>Round Off:</span>
+                      <span className="font-mono">
+                        {liveCalculation.roundOff >= 0 ? `+₹${liveCalculation.roundOff.toFixed(2)}` : `-₹${Math.abs(liveCalculation.roundOff).toFixed(2)}`}
+                      </span>
+                    </div>
+                  )}
+
                   <div className="flex justify-between sm:justify-end gap-6 text-sm font-bold text-slate-900 border-t border-slate-200 pt-1.5">
                     <span>Grand Total:</span>
                     <span className="font-mono text-emerald-700 text-base">
@@ -644,7 +879,7 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
             </div>
           </div>
 
-          {/* Section 3: Terms, Validity & Executive Attribution */}
+          {/* Section 4: Terms, Validity & Executive Attribution */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">
@@ -658,6 +893,7 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
                   className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-500 cursor-pointer"
                 >
                   <option value={7}>Valid for 7 Days</option>
+                  <option value={10}>Valid for 10 Days</option>
                   <option value={15}>Valid for 15 Days (Standard)</option>
                   <option value={30}>Valid for 30 Days</option>
                   <option value={60}>Valid for 60 Days</option>
@@ -679,9 +915,6 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
                   className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-brand-500"
                 />
               </div>
-              <p className="text-[10px] text-slate-400 mt-0.5">
-                This will appear in the quotation signature sent to customer
-              </p>
             </div>
 
             <div className="sm:col-span-2">
@@ -709,20 +942,18 @@ export const CreateQuotationModal: React.FC<CreateQuotationModalProps> = ({
           </button>
 
           <div className="flex items-center gap-2.5 w-full sm:w-auto">
-            {/* Standard Save */}
             <button
               type="button"
-              disabled={isSubmitting || !loadedEnquiry}
+              disabled={isSubmitting || !loadedEnquiry || liveCalculation.validationErrors.length > 0}
               onClick={() => void handleSubmit(false)}
               className="flex-1 sm:flex-none px-4 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-xl transition-colors disabled:opacity-50 cursor-pointer"
             >
-              Save as Draft
+              Save Document
             </button>
 
-            {/* Direct WhatsApp Trigger */}
             <button
               type="button"
-              disabled={isSubmitting || !loadedEnquiry}
+              disabled={isSubmitting || !loadedEnquiry || liveCalculation.validationErrors.length > 0}
               onClick={() => void handleSubmit(true)}
               className="flex-1 sm:flex-none px-5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition-all disabled:opacity-50 cursor-pointer flex items-center justify-center gap-2"
             >

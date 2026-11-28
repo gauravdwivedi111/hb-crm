@@ -156,45 +156,46 @@ export class GstService {
         };
       }
 
-      const json = (await res.json()) as any;
-      const payload = (json?.data || json?.result || json?.data?.gstin || json || {}) as any;
+      const json = (await res.json()) as Record<string, unknown>;
+      const payload = ((json?.data || json?.result || (json?.data as Record<string, unknown>)?.gstin || json || {}) as Record<string, unknown>);
+
+      const getString = (val: unknown): string => (typeof val === 'string' ? val.trim() : '');
 
       // Extract Legal Name and Trade Name (handle various API schemas)
       const legalName = (
-        payload.lgnm ||
-        payload.legalName ||
-        payload.legal_name ||
-        payload.tradeName ||
-        payload.trade_name ||
-        ''
-      ).trim();
+        getString(payload.lgnm) ||
+        getString(payload.legalName) ||
+        getString(payload.legal_name) ||
+        getString(payload.tradeName) ||
+        getString(payload.trade_name)
+      );
 
       const tradeName = (
-        payload.tradeName ||
-        payload.trade_name ||
-        payload.trade_nam ||
-        payload.lgnm ||
-        payload.legalName ||
-        ''
-      ).trim();
+        getString(payload.tradeName) ||
+        getString(payload.trade_name) ||
+        getString(payload.trade_nam) ||
+        getString(payload.lgnm) ||
+        getString(payload.legalName)
+      );
 
-      const status = (payload.sts || payload.status || payload.current_status || 'Active').trim();
+      const status = (getString(payload.sts) || getString(payload.status) || getString(payload.current_status) || 'Active');
       const constitution = (
-        payload.ctb ||
-        payload.constitution ||
-        payload.entity_type ||
+        getString(payload.ctb) ||
+        getString(payload.constitution) ||
+        getString(payload.entity_type) ||
         offlineConstitution
-      ).trim();
-      const registrationDate = payload.rgdt || payload.registrationDate || payload.registration_date;
+      );
+      const registrationDate = (payload.rgdt || payload.registrationDate || payload.registration_date) as string | undefined;
 
       // Extract & Format Principal Place of Business Address
-      const rawAddr =
+      const rawAddr = (
         payload.adr ||
-        payload.pradr?.addr ||
+        (payload.pradr as Record<string, unknown> | undefined)?.addr ||
         payload.principal_address ||
         payload.principalPlaceOfBusiness ||
         payload.address ||
-        {};
+        {}
+      );
 
       let fullAddress = '';
       let buildingNumber: string | undefined;
@@ -208,13 +209,14 @@ export class GstService {
       if (typeof rawAddr === 'string' && rawAddr.trim()) {
         fullAddress = rawAddr.trim();
       } else if (typeof rawAddr === 'object' && rawAddr !== null) {
-        buildingNumber = (rawAddr.bno || rawAddr.buildingNumber || '').trim();
-        buildingName = (rawAddr.bnm || rawAddr.buildingName || '').trim();
-        street = (rawAddr.st || rawAddr.street || '').trim();
-        locality = (rawAddr.loc || rawAddr.locality || rawAddr.city || '').trim();
-        district = (rawAddr.dst || rawAddr.district || '').trim();
-        state = (rawAddr.stcd || rawAddr.state || offlineState).trim();
-        pincode = (rawAddr.pncd || rawAddr.pincode || rawAddr.postalCode || '').trim();
+        const addrObj = rawAddr as Record<string, unknown>;
+        buildingNumber = (getString(addrObj.bno) || getString(addrObj.buildingNumber));
+        buildingName = (getString(addrObj.bnm) || getString(addrObj.buildingName));
+        street = (getString(addrObj.st) || getString(addrObj.street));
+        locality = (getString(addrObj.loc) || getString(addrObj.locality) || getString(addrObj.city));
+        district = (getString(addrObj.dst) || getString(addrObj.district));
+        state = (getString(addrObj.stcd) || getString(addrObj.state) || offlineState);
+        pincode = (getString(addrObj.pncd) || getString(addrObj.pincode) || getString(addrObj.postalCode));
 
         const addressComponents = [
           buildingNumber ? `${buildingNumber}` : '',

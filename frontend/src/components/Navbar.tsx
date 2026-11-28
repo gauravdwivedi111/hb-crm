@@ -88,12 +88,14 @@ export const Navbar: React.FC = () => {
             onClick={() => navigate('/dashboard')}
             className="flex items-center gap-3 cursor-pointer select-none shrink-0"
           >
-            <div className="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white font-bold text-lg shadow-xs">
-              HB
-            </div>
-            <div>
-              <span className="font-bold text-slate-900 text-lg tracking-tight">HB CRM</span>
-              <span className="hidden sm:inline-block ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 uppercase tracking-wider">
+            <img
+              src="/hb-polytech-logo.png"
+              alt="HB Polytech"
+              className="h-10 w-auto object-contain"
+            />
+            <div className="hidden sm:block">
+              <span className="font-bold text-slate-900 text-base tracking-tight">HB CRM</span>
+              <span className="inline-block ml-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 uppercase tracking-wider">
                 Enterprise
               </span>
             </div>

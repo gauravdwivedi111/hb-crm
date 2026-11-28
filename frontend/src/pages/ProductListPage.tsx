@@ -22,7 +22,7 @@ const GST_RATES = [0, 5, 12, 18, 28];
 
 export const ProductListPage: React.FC = () => {
   const { user } = useAuth();
-  const isManagerPlus = Boolean(user && ['ADMIN', 'DGM', 'AGM', 'MANAGER'].includes(user.role));
+  const isManagerPlus = Boolean(user && ['ADMIN', 'MANAGER'].includes(user.role));
 
   const [products, setProducts] = useState<Product[]>([]);
   const [meta, setMeta] = useState<{ total: number; page: number; limit: number; totalPages: number }>({
@@ -402,74 +402,77 @@ export const ProductListPage: React.FC = () => {
             <p className="text-xs text-slate-400 mt-1">Try refining your search query or selecting a different brand.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead className="bg-slate-50/80 text-slate-500 font-bold uppercase tracking-wider text-[10px] border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-4 w-32">Item Code</th>
-                  <th className="py-3 px-4 w-28">Brand</th>
-                  <th className="py-3 px-4">Product Name & Specifications</th>
-                  <th className="py-3 px-4 w-28">Category</th>
-                  <th className="py-3 px-3 text-center w-16">Unit</th>
-                  <th className="py-3 px-4 text-right w-28">Selling Price</th>
-                  <th className="py-3 px-4 text-right w-24">MRP</th>
-                  <th className="py-3 px-3 text-center w-16">GST %</th>
-                  <th className="py-3 px-3 text-center w-20">Status</th>
-                  <th className="py-3 px-4 text-right w-16">Action</th>
+          <div className="overflow-x-auto lg:overflow-x-visible">
+            <table className="w-full text-left border-collapse table-fixed text-xs border border-slate-200">
+              <thead>
+                <tr className="bg-slate-100/90 border-b border-slate-300 text-slate-700 font-bold uppercase tracking-wider text-[10px] divide-x divide-slate-200">
+                  <th className="py-2.5 px-3 w-[11%]">Item Code</th>
+                  <th className="py-2.5 px-3 w-[10%]">Brand</th>
+                  <th className="py-2.5 px-3 w-[27%]">Product Name & Specifications</th>
+                  <th className="py-2.5 px-3 w-[11%]">Category</th>
+                  <th className="py-2.5 px-3 w-[7%] text-center">Unit</th>
+                  <th className="py-2.5 px-3 w-[12%] text-right">Selling Price</th>
+                  <th className="py-2.5 px-3 w-[9%] text-right">MRP</th>
+                  <th className="py-2.5 px-3 w-[6%] text-center">GST %</th>
+                  <th className="py-2.5 px-3 w-[3%] text-center">Status</th>
+                  <th className="py-2.5 px-3 w-[4%] text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200/60">
                 {products.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/60 transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold text-slate-900 whitespace-nowrap">
-                      <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800">
+                  <tr
+                    key={p.id}
+                    className="odd:bg-white even:bg-slate-50/70 hover:bg-sky-50/50 transition-colors divide-x divide-slate-200/60"
+                  >
+                    <td className="py-2 px-3 align-middle font-mono font-bold text-slate-900 truncate">
+                      <span className="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800 text-[11px] truncate block text-center" title={p.code}>
                         {p.code}
                       </span>
                     </td>
-                    <td className="py-3 px-4 font-semibold text-slate-700 whitespace-nowrap">
+                    <td className="py-2 px-3 align-middle font-semibold text-slate-700 truncate">
                       {p.brand ? (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                        <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200 truncate inline-block max-w-full" title={p.brand}>
                           {p.brand}
                         </span>
                       ) : (
                         <span className="text-slate-400 italic">—</span>
                       )}
                     </td>
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-900">{p.name}</div>
+                    <td className="py-2 px-3 align-middle">
+                      <div className="font-semibold text-xs text-slate-900 truncate" title={p.name}>{p.name}</div>
                       {p.description && (
-                        <div className="text-[11px] text-slate-400 mt-0.5 line-clamp-1">{p.description}</div>
+                        <div className="text-[10px] text-slate-400 truncate" title={p.description}>{p.description}</div>
                       )}
                     </td>
-                    <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
-                      {p.category || '—'}
-                      {p.subCategory && <div className="text-[10px] text-slate-400">{p.subCategory}</div>}
+                    <td className="py-2 px-3 align-middle text-slate-600 truncate">
+                      <div className="truncate font-medium text-xs" title={p.category || '—'}>{p.category || '—'}</div>
+                      {p.subCategory && <div className="text-[10px] text-slate-400 truncate" title={p.subCategory}>{p.subCategory}</div>}
                     </td>
-                    <td className="py-3 px-3 text-center font-mono text-slate-600 whitespace-nowrap">
+                    <td className="py-2 px-3 align-middle text-center font-mono text-slate-600 text-xs">
                       {p.unit || 'Pcs'}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono font-extrabold text-slate-900 whitespace-nowrap">
+                    <td className="py-2 px-3 align-middle text-right font-mono font-bold text-slate-900 text-xs">
                       ₹{Number(p.unitPrice).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                     </td>
-                    <td className="py-3 px-4 text-right font-mono text-slate-500 whitespace-nowrap">
+                    <td className="py-2 px-3 align-middle text-right font-mono text-slate-500 text-xs">
                       {p.mrp ? `₹${Number(p.mrp).toLocaleString('en-IN')}` : '—'}
                     </td>
-                    <td className="py-3 px-3 text-center font-mono font-semibold text-slate-600 whitespace-nowrap">
+                    <td className="py-2 px-3 align-middle text-center font-mono font-semibold text-slate-600 text-xs">
                       {p.taxRate}%
                     </td>
-                    <td className="py-3 px-3 text-center whitespace-nowrap">
+                    <td className="py-2 px-3 align-middle text-center">
                       {p.isActive ? (
                         <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" title="Active" />
                       ) : (
                         <span className="inline-block w-2 h-2 rounded-full bg-slate-300" title="Inactive" />
                       )}
                     </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                    <td className="py-2 px-3 align-middle text-right">
                       {isManagerPlus && (
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(p)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-brand-700 hover:bg-brand-50 transition-colors cursor-pointer"
+                          className="p-1 rounded text-slate-400 hover:text-brand-700 hover:bg-brand-50 transition-colors cursor-pointer"
                           title="Edit price and details"
                         >
                           <Edit2 className="w-3.5 h-3.5" />

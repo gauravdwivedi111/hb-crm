@@ -1,4 +1,4 @@
-export type Role = 'ADMIN' | 'DGM' | 'AGM' | 'MANAGER' | 'EMPLOYEE';
+export type Role = 'ADMIN' | 'MANAGER' | 'EMPLOYEE';
 
 export interface User {
   id: string;
@@ -161,6 +161,16 @@ export interface QuotationLineItem {
   amount?: number;
   hsn?: string;
   hsnCode?: string;
+  unit?: string;
+  taxableValue?: number;
+  cgstRate?: number;
+  cgstAmount?: number;
+  sgstRate?: number;
+  sgstAmount?: number;
+  utgstRate?: number;
+  utgstAmount?: number;
+  igstRate?: number;
+  igstAmount?: number;
 }
 
 export interface Quotation {
@@ -378,6 +388,13 @@ export interface CreateQuotationPayload {
   customerName?: string | null;
   customerPhone?: string | null;
   companyName?: string | null;
+  placeOfSupplyStateCode?: string | null;
+  placeOfSupplyName?: string | null;
+  documentType?: 'QUOTATION' | 'PROFORMA_INVOICE' | 'TAX_INVOICE' | null;
+  billingAddress?: string | null;
+  shippingAddress?: string | null;
+  customerGstin?: string | null;
+  applyRoundOff?: boolean;
 }
 
 export interface QuotationsQueryParams {
@@ -655,6 +672,170 @@ export interface BulkProductUpsertResult {
   created: number;
   updated: number;
   errors: { row: number; reason: string }[];
+}
+
+export type SalesOrderStatus =
+  | 'DRAFT'
+  | 'CONFIRMED'
+  | 'IN_PACKING'
+  | 'PARTIALLY_DISPATCHED'
+  | 'DISPATCHED'
+  | 'DELIVERED'
+  | 'CANCELLED';
+
+export type PaymentStatus =
+  | 'UNPAID'
+  | 'ADVANCE_RECEIVED'
+  | 'PARTIALLY_PAID'
+  | 'FULLY_PAID';
+
+export interface SalesOrderLineItem {
+  id?: string;
+  code?: string;
+  name?: string;
+  description: string;
+  packSize?: string;
+  unit?: string;
+  hsnCode?: string;
+  taxRate: number;
+  unitPrice: number;
+  quantity: number;
+  amount?: number;
+}
+
+export interface SalesOrder {
+  id: string;
+  orderNumber?: string | null;
+  enquiryId?: string | null;
+  quotationId?: string | null;
+  customerId: string;
+  createdById: string;
+  createdBy?: {
+    id: string;
+    name: string;
+    email: string;
+    role?: Role;
+    phone?: string | null;
+  };
+  customer?: Customer;
+  enquiry?: {
+    id: string;
+    enquiryCode?: string | null;
+    companyName?: string | null;
+    phone?: string;
+    email?: string | null;
+    status?: EnquiryStatus;
+    quotations?: Quotation[];
+  };
+  quotation?: (Quotation | {
+    id: string;
+    quotationNumber?: string | null;
+    status?: QuotationStatus;
+    totalAmount?: number | string | null;
+  }) | null;
+  status: SalesOrderStatus;
+  paymentStatus: PaymentStatus;
+  customerPoNumber?: string | null;
+  customerPoDate?: string | null;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  companyName?: string | null;
+  billingAddress?: string | null;
+  shippingAddress?: string | null;
+  customerGstin?: string | null;
+  subtotal?: number | string | null;
+  taxAmount?: number | string | null;
+  totalAmount?: number | string | null;
+  advanceAmount?: number | string | null;
+  balanceAmount?: number | string | null;
+  paymentTerms?: string | null;
+  paymentReference?: string | null;
+  items?: SalesOrderLineItem[] | null;
+  transporterName?: string | null;
+  lrNumber?: string | null;
+  vehicleNumber?: string | null;
+  ewayBillNumber?: string | null;
+  expectedDeliveryDate?: string | null;
+  dispatchedAt?: string | null;
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSalesOrderPayload {
+  quotationId?: string | null;
+  enquiryId?: string | null;
+  customerId?: string | null;
+  customerPoNumber?: string | null;
+  customerPoDate?: string | null;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  companyName?: string | null;
+  billingAddress?: string | null;
+  shippingAddress?: string | null;
+  customerGstin?: string | null;
+  subtotal?: number | string | null;
+  taxAmount?: number | string | null;
+  totalAmount?: number | string | null;
+  advanceAmount?: number | string | null;
+  paymentTerms?: string | null;
+  paymentReference?: string | null;
+  items?: SalesOrderLineItem[] | null;
+  transporterName?: string | null;
+  lrNumber?: string | null;
+  vehicleNumber?: string | null;
+  ewayBillNumber?: string | null;
+  expectedDeliveryDate?: string | null;
+  notes?: string | null;
+}
+
+export interface UpdateSalesOrderStatusPayload {
+  status: SalesOrderStatus;
+  notes?: string | null;
+}
+
+export interface UpdateDispatchPayload {
+  transporterName?: string | null;
+  lrNumber?: string | null;
+  vehicleNumber?: string | null;
+  ewayBillNumber?: string | null;
+  expectedDeliveryDate?: string | null;
+  dispatchedAt?: string | null;
+  markDispatched?: boolean;
+}
+
+export interface UpdateSalesOrderPaymentPayload {
+  paymentStatus?: PaymentStatus;
+  advanceAmount?: number | string | null;
+  paymentTerms?: string | null;
+  paymentReference?: string | null;
+}
+
+export interface SalesOrdersQueryParams {
+  page?: number;
+  limit?: number;
+  status?: SalesOrderStatus;
+  paymentStatus?: PaymentStatus;
+  search?: string;
+  customerId?: string;
+  enquiryId?: string;
+}
+
+export interface SalesOrderMetrics {
+  totalOrderCount: number;
+  grandTotalValue: number;
+  statusCounts: Record<string, { count: number; totalValue: number }>;
+}
+
+export interface SalesOrderListResponse {
+  data: SalesOrder[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+  metrics: SalesOrderMetrics;
 }
 
 

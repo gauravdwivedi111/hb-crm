@@ -287,66 +287,70 @@ export const PerformanceReportsPage: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto lg:overflow-x-visible">
+            <table className="w-full text-left border-collapse table-fixed text-xs border border-slate-200">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  <th className="py-3.5 px-4">Employee</th>
-                  <th className="py-3.5 px-3 text-center">Assigned</th>
-                  <th className="py-3.5 px-3 text-center">Contacted</th>
-                  <th className="py-3.5 px-3 text-center">Followups Completed</th>
-                  <th className="py-3.5 px-3 text-center">Followups Missed</th>
-                  <th className="py-3.5 px-3 text-center">Quotes Sent</th>
-                  <th className="py-3.5 px-3 text-center">Converted</th>
-                  <th className="py-3.5 px-3 text-center">Lost</th>
-                  <th className="py-3.5 px-3 text-center">Conversion %</th>
-                  <th className="py-3.5 px-3 text-center">Avg First Contact</th>
-                  <th className="py-3.5 px-3 text-center">Avg Conversion</th>
+                <tr className="bg-slate-100/90 border-b border-slate-300 text-[10px] font-bold text-slate-700 uppercase tracking-wider divide-x divide-slate-200">
+                  <th className="py-2.5 px-3 w-[20%]">Employee</th>
+                  <th className="py-2.5 px-2 text-center w-[7%]">Assigned</th>
+                  <th className="py-2.5 px-2 text-center w-[7%]">Contacted</th>
+                  <th className="py-2.5 px-2 text-center w-[9%]">Followups Done</th>
+                  <th className="py-2.5 px-2 text-center w-[9%]">Followups Missed</th>
+                  <th className="py-2.5 px-2 text-center w-[8%]">Quotes Sent</th>
+                  <th className="py-2.5 px-2 text-center w-[7%]">Converted</th>
+                  <th className="py-2.5 px-2 text-center w-[6%]">Lost</th>
+                  <th className="py-2.5 px-2 text-center w-[9%]">Conversion %</th>
+                  <th className="py-2.5 px-2 text-center w-[9%]">Avg 1st Contact</th>
+                  <th className="py-2.5 px-2 text-center w-[9%]">Avg Conversion</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-slate-200/60 text-xs">
                 {metrics.map((m) => {
                   const hasZeroEnquiries = m.enquiriesAssigned === 0;
 
                   return (
-                    <tr key={m.user.id} className="hover:bg-slate-50/80 transition-colors">
+                    <tr
+                      key={m.user.id}
+                      className="odd:bg-white even:bg-slate-50/70 hover:bg-sky-50/50 transition-colors divide-x divide-slate-200/60"
+                    >
                       {/* Name & Role */}
-                      <td className="py-3.5 px-4 font-semibold text-slate-900">
-                        <div>
+                      <td className="py-2 px-3 align-middle font-semibold text-slate-900 truncate">
+                        <div className="flex items-center gap-1.5 truncate">
                           <Link
                             to={`/team/${m.user.id}`}
-                            className="text-slate-900 hover:text-brand-600 font-bold hover:underline transition-colors"
+                            className="text-slate-900 hover:text-brand-600 font-bold hover:underline transition-colors text-xs truncate"
+                            title={m.user.name}
                           >
                             {m.user.name}
                           </Link>
-                          <span className="ml-2 text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                          <span className="text-[9px] font-bold px-1 py-0.2 rounded bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
                             {m.user.role}
                           </span>
                         </div>
-                        <span className="text-[11px] text-slate-400 font-mono block">
+                        <span className="text-[10px] text-slate-400 font-mono block truncate" title={m.user.email}>
                           {m.user.email}
                         </span>
                       </td>
 
                       {/* Assigned */}
-                      <td className="py-3.5 px-3 text-center font-bold text-slate-900">
+                      <td className="py-2 px-2 align-middle text-center font-bold text-slate-900 text-xs">
                         {m.enquiriesAssigned}
                       </td>
 
                       {/* Contacted */}
-                      <td className="py-3.5 px-3 text-center font-semibold text-slate-700">
+                      <td className="py-2 px-2 align-middle text-center font-semibold text-slate-700 text-xs">
                         {m.contacted}
                       </td>
 
                       {/* Followups Completed */}
-                      <td className="py-3.5 px-3 text-center font-semibold text-emerald-700">
+                      <td className="py-2 px-2 align-middle text-center font-semibold text-emerald-700 text-xs">
                         {m.followupsCompleted}
                       </td>
 
                       {/* Followups Missed */}
-                      <td className="py-3.5 px-3 text-center font-semibold text-rose-700">
+                      <td className="py-2 px-2 align-middle text-center font-semibold text-rose-700 text-xs">
                         {m.followupsMissed > 0 ? (
-                          <span className="inline-flex items-center gap-1 font-bold text-rose-600">
+                          <span className="inline-flex items-center gap-0.5 font-bold text-rose-600">
                             {m.followupsMissed}
                           </span>
                         ) : (
@@ -355,27 +359,27 @@ export const PerformanceReportsPage: React.FC = () => {
                       </td>
 
                       {/* Quotations Sent */}
-                      <td className="py-3.5 px-3 text-center font-semibold text-purple-700">
+                      <td className="py-2 px-2 align-middle text-center font-semibold text-purple-700 text-xs">
                         {m.quotationsSent}
                       </td>
 
                       {/* Converted */}
-                      <td className="py-3.5 px-3 text-center font-bold text-emerald-700">
+                      <td className="py-2 px-2 align-middle text-center font-bold text-emerald-700 text-xs">
                         {m.converted}
                       </td>
 
                       {/* Lost */}
-                      <td className="py-3.5 px-3 text-center font-medium text-slate-500">
+                      <td className="py-2 px-2 align-middle text-center font-medium text-slate-500 text-xs">
                         {m.lost}
                       </td>
 
                       {/* Conversion Rate */}
-                      <td className="py-3.5 px-3 text-center">
+                      <td className="py-2 px-2 align-middle text-center">
                         {hasZeroEnquiries ? (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-slate-400 text-xs">—</span>
                         ) : (
                           <span
-                            className={`font-bold px-2 py-0.5 rounded-full text-[11px] ${
+                            className={`font-bold px-1.5 py-0.2 rounded-full text-[10px] ${
                               m.conversionRate >= 40
                                 ? 'bg-emerald-50 text-emerald-700'
                                 : m.conversionRate >= 20
@@ -389,12 +393,12 @@ export const PerformanceReportsPage: React.FC = () => {
                       </td>
 
                       {/* Avg Time to First Contact */}
-                      <td className="py-3.5 px-3 text-center font-mono text-slate-600">
+                      <td className="py-2 px-2 align-middle text-center font-mono text-slate-600 text-xs">
                         {hasZeroEnquiries ? '—' : formatDuration(m.avgTimeToFirstContactHours)}
                       </td>
 
                       {/* Avg Time to Conversion */}
-                      <td className="py-3.5 px-3 text-center font-mono text-slate-600">
+                      <td className="py-2 px-2 align-middle text-center font-mono text-slate-600 text-xs">
                         {hasZeroEnquiries ? '—' : formatDuration(m.avgTimeToConversionHours)}
                       </td>
                     </tr>

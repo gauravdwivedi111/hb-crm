@@ -10,6 +10,7 @@ import { followupRouter } from './routes/followup.routes.js';
 import { notificationRouter } from './routes/notification.routes.js';
 import { customerRouter } from './routes/customer.routes.js';
 import { quotationRouter } from './routes/quotation.routes.js';
+import { salesOrderRouter } from './routes/sales-order.routes.js';
 import { attachmentRouter } from './routes/attachment.routes.js';
 import { dashboardRouter } from './routes/dashboard.routes.js';
 import { reportRouter } from './routes/report.routes.js';
@@ -48,10 +49,11 @@ export const createApp = (): Express => {
     }),
   );
 
-  // Active CORS origin validation - allows configured origins, wildcard, vercel, and localhost
+  // Active CORS origin validation - strict whitelist in production, flexible in development
   const allowedOrigins = config.frontendUrl
     .split(',')
-    .map((url) => url.trim().replace(/\/+$/, ''));
+    .map((url) => url.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
 
   app.use(
     cors({
@@ -61,12 +63,23 @@ export const createApp = (): Express => {
           return callback(null, true);
         }
         const normalizedOrigin = origin.trim().replace(/\/+$/, '');
+
+        // Strict production check: only explicitly configured origins allowed
+        if (config.isProduction) {
+          if (allowedOrigins.includes(normalizedOrigin)) {
+            return callback(null, true);
+          }
+          return callback(new ForbiddenError(`Origin '${origin}' is not allowed by CORS`));
+        }
+
+        // Development / local test environments
         if (
           allowedOrigins.includes('*') ||
           allowedOrigins.includes(normalizedOrigin) ||
+          normalizedOrigin.startsWith('http://localhost:') ||
+          normalizedOrigin.startsWith('http://127.0.0.1:') ||
           normalizedOrigin.endsWith('.vercel.app') ||
-          normalizedOrigin.endsWith('.onrender.com') ||
-          normalizedOrigin.startsWith('http://localhost:')
+          normalizedOrigin.endsWith('.onrender.com')
         ) {
           return callback(null, true);
         }
@@ -104,6 +117,9 @@ export const createApp = (): Express => {
 
   // Quotation routes (PATCH /quotations/:id/status, etc.)
   app.use('/quotations', quotationRouter);
+
+  // Sales Order routes (GET /sales-orders, POST /sales-orders, etc.)
+  app.use('/sales-orders', salesOrderRouter);
 
   // Attachment routes (POST /attachments, GET /attachments/:id/download, etc.)
   app.use('/attachments', attachmentRouter);

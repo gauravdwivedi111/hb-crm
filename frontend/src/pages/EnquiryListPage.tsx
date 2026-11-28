@@ -41,7 +41,7 @@ import {
 } from 'lucide-react';
 import { parseGSTIN, openGstPortal } from '../utils/gstUtils';
 
-const MANAGER_ROLES: Role[] = ['ADMIN', 'DGM', 'AGM', 'MANAGER'];
+const MANAGER_ROLES: Role[] = ['ADMIN', 'MANAGER'];
 
 export const EnquiryListPage: React.FC = () => {
   const navigate = useNavigate();
@@ -266,7 +266,7 @@ export const EnquiryListPage: React.FC = () => {
       setDebouncedSearch(sQuery);
       setCurrentPage(1);
     }
-  }, [searchParams]);
+  }, [searchParams, selectedCustomerId, searchQuery]);
 
   // Load team members if Manager+
   useEffect(() => {
@@ -738,35 +738,38 @@ export const EnquiryListPage: React.FC = () => {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto lg:overflow-x-visible">
+            <table className="w-full text-left border-collapse table-fixed text-xs border border-slate-200">
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/70 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  <th className="py-3.5 px-4 sm:px-6">Customer & Company</th>
-                  <th className="py-3.5 px-4">Phone</th>
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-4">Priority</th>
-                  {isManagerPlus && <th className="py-3.5 px-4">Assigned To</th>}
-                  <th className="py-3.5 px-4">Next Follow-up</th>
-                  <th className="py-3.5 px-4 sm:px-6">Last Contact</th>
+                <tr className="border-b border-slate-300 bg-slate-100/90 text-[10px] font-bold uppercase tracking-wider text-slate-700 divide-x divide-slate-200">
+                  <th className={`py-2.5 px-3 ${isManagerPlus ? 'w-[28%]' : 'w-[36%]'}`}>Customer & Company</th>
+                  <th className={`py-2.5 px-3 ${isManagerPlus ? 'w-[13%]' : 'w-[15%]'}`}>Phone</th>
+                  <th className={`py-2.5 px-3 ${isManagerPlus ? 'w-[12%]' : 'w-[13%]'}`}>Status</th>
+                  <th className={`py-2.5 px-3 ${isManagerPlus ? 'w-[11%]' : 'w-[11%]'}`}>Priority</th>
+                  {isManagerPlus && <th className="py-2.5 px-3 w-[13%]">Assigned To</th>}
+                  <th className={`py-2.5 px-3 ${isManagerPlus ? 'w-[11%]' : 'w-[12%]'}`}>Next Follow-up</th>
+                  <th className={`py-2.5 px-3 ${isManagerPlus ? 'w-[12%]' : 'w-[13%]'}`}>Last Contact</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-slate-200 text-xs">
                 {enquiries.map((item) => (
                   <tr
                     key={item.id}
                     onClick={() => navigate(`/enquiries/${item.id}`)}
-                    className="hover:bg-brand-50/40 transition-colors cursor-pointer group"
+                    className="odd:bg-white even:bg-slate-50/70 hover:bg-sky-50/50 transition-colors cursor-pointer group divide-x divide-slate-200/60"
                   >
                     {/* Customer Name & Company */}
-                    <td className="py-4 px-4 sm:px-6">
-                      <div className="flex items-center gap-2">
+                    <td className="py-2.5 px-3 align-middle">
+                      <div className="flex items-center gap-1.5 truncate">
                         {item.enquiryCode && (
-                          <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
+                          <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 shrink-0">
                             {item.enquiryCode}
                           </span>
                         )}
-                        <span className="font-semibold text-slate-900 group-hover:text-brand-700 transition-colors">
+                        <span
+                          className="font-semibold text-slate-900 group-hover:text-sky-700 transition-colors truncate"
+                          title={item.customer?.name || item.companyName || 'Unnamed Lead'}
+                        >
                           {item.customer?.name || item.companyName || 'Unnamed Lead'}
                         </span>
                         {item.customerId && item.customerId !== selectedCustomerId && (
@@ -779,18 +782,18 @@ export const EnquiryListPage: React.FC = () => {
                               setSearchParams({ customerId: item.customerId!, search: item.customer?.name || item.companyName || '' });
                               setCurrentPage(1);
                             }}
-                            className="hidden group-hover:inline-flex items-center gap-1 text-[10px] font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 px-1.5 py-0.5 rounded transition-colors"
+                            className="hidden group-hover:inline-flex items-center text-[9px] font-semibold text-blue-600 hover:text-blue-800 bg-blue-50 border border-blue-200 px-1 py-0.2 rounded shrink-0"
                             title="Filter all enquiries by this customer"
                           >
                             All Deals
                           </button>
                         )}
                       </div>
-                      <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+                      <div className="text-[10px] text-slate-500 mt-0.5 flex items-center gap-1 truncate">
                         {item.companyName || item.customer?.companyName ? (
-                          <span className="flex items-center gap-1">
-                            <Building className="w-3 h-3 text-slate-400" />
-                            {item.companyName || item.customer?.companyName}
+                          <span className="flex items-center gap-1 truncate" title={item.companyName || item.customer?.companyName || ''}>
+                            <Building className="w-3 h-3 text-slate-400 shrink-0" />
+                            <span className="truncate">{item.companyName || item.customer?.companyName}</span>
                           </span>
                         ) : (
                           <span className="text-slate-400 italic">Individual</span>
@@ -798,39 +801,39 @@ export const EnquiryListPage: React.FC = () => {
                         {item.product && (
                           <>
                             <span className="text-slate-300">•</span>
-                            <span className="text-slate-600 font-medium">{item.product}</span>
+                            <span className="text-slate-600 truncate" title={item.product}>{item.product}</span>
                           </>
                         )}
                       </div>
                     </td>
 
                     {/* Phone */}
-                    <td className="py-4 px-4 text-slate-700 font-mono text-xs">
+                    <td className="py-2.5 px-3 align-middle text-slate-700 font-mono text-[11px] whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
-                        <Phone className="w-3 h-3 text-slate-400" />
+                        <Phone className="w-3 h-3 text-slate-400 shrink-0" />
                         <span>{item.phone}</span>
                       </div>
                     </td>
 
                     {/* Status */}
-                    <td className="py-4 px-4 whitespace-nowrap">
+                    <td className="py-2.5 px-3 align-middle whitespace-nowrap">
                       <StatusBadge status={item.status} size="sm" />
                     </td>
 
                     {/* Priority */}
-                    <td className="py-4 px-4 whitespace-nowrap">
+                    <td className="py-2.5 px-3 align-middle whitespace-nowrap">
                       <PriorityBadge priority={item.priority} size="sm" />
                     </td>
 
                     {/* Assigned Employee (Manager+ only) */}
                     {isManagerPlus && (
-                      <td className="py-4 px-4 whitespace-nowrap">
+                      <td className="py-2.5 px-3 align-middle whitespace-nowrap">
                         {item.assignedTo ? (
-                          <div className="flex items-center gap-1.5">
-                            <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-[10px] font-bold text-slate-700">
+                          <div className="flex items-center gap-1.5 truncate" title={item.assignedTo.name}>
+                            <div className="w-5 h-5 rounded-full bg-slate-100 flex items-center justify-center text-[9px] font-bold text-slate-700 shrink-0">
                               {item.assignedTo.name.charAt(0).toUpperCase()}
                             </div>
-                            <span className="text-xs font-medium text-slate-800">
+                            <span className="text-xs font-medium text-slate-800 truncate">
                               {item.assignedTo.name}
                             </span>
                           </div>
@@ -841,10 +844,10 @@ export const EnquiryListPage: React.FC = () => {
                     )}
 
                     {/* Next Follow-up */}
-                    <td className="py-4 px-4 whitespace-nowrap">
+                    <td className="py-2.5 px-3 align-middle whitespace-nowrap">
                       {item.nextFollowupAt ? (
                         <div className="text-xs text-slate-700 flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-blue-500" />
+                          <Calendar className="w-3.5 h-3.5 text-sky-500 shrink-0" />
                           <span>
                             {new Date(item.nextFollowupAt).toLocaleDateString(undefined, {
                               month: 'short',
@@ -858,10 +861,10 @@ export const EnquiryListPage: React.FC = () => {
                     </td>
 
                     {/* Last Contact */}
-                    <td className="py-4 px-4 sm:px-6 whitespace-nowrap">
+                    <td className="py-2.5 px-3 align-middle whitespace-nowrap">
                       {item.lastContactedAt ? (
                         <div className="text-xs text-slate-600 flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-slate-400" />
+                          <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                           <span>
                             {new Date(item.lastContactedAt).toLocaleDateString(undefined, {
                               month: 'short',

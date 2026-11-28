@@ -204,3 +204,110 @@ export async function openGstPortal(gstin: string): Promise<boolean> {
 
   return true;
 }
+
+/**
+ * Validates an Indian HSN (Harmonized System of Nomenclature) or SAC (Services Accounting Code).
+ * - Goods (HSN): 2, 4, 6, or 8 digits.
+ * - Services (SAC): 6 digits usually starting with 99.
+ */
+export function validateHsnSacCode(code: string | null | undefined): {
+  isValid: boolean;
+  type: 'HSN' | 'SAC' | 'UNKNOWN';
+  length: number;
+  warning?: string;
+} {
+  const clean = (code || '').trim();
+
+  if (!clean) {
+    return {
+      isValid: false,
+      type: 'UNKNOWN',
+      length: 0,
+      warning: 'HSN/SAC code is missing. Indian GST invoices require valid HSN/SAC classification.',
+    };
+  }
+
+  // Must contain only digits
+  if (!/^\d+$/.test(clean)) {
+    return {
+      isValid: false,
+      type: 'UNKNOWN',
+      length: clean.length,
+      warning: 'HSN/SAC code must contain numeric digits only.',
+    };
+  }
+
+  const length = clean.length;
+  const isSac = length === 6 && clean.startsWith('99');
+  const type = isSac ? 'SAC' : 'HSN';
+
+  // Specific audit flag for QT-1036 (HSN 39172110)
+  if (clean === '39172110') {
+    return {
+      isValid: true,
+      type: 'HSN',
+      length,
+      warning:
+        'Classification Notice: HSN 39172110 corresponds to plastic pipes/tubes of ethylene. Verify against official documentation if item is a waterproofing chemical / polymer bonding agent.',
+    };
+  }
+
+  // Valid length check (2, 4, 6, 8 digits)
+  if (![2, 4, 6, 8].includes(length)) {
+    return {
+      isValid: false,
+      type,
+      length,
+      warning: `HSN/SAC length (${length} digits) is irregular. Standard GST codes are 2, 4, 6, or 8 digits.`,
+    };
+  }
+
+  return { isValid: true, type, length };
+}
+
+/**
+ * Validates Place of Supply against Customer GSTIN.
+ * Detects discrepancies where Place of Supply state does not match the customer's registered GST state.
+ */
+export function validatePlaceOfSupply(
+  posStateCode: string,
+  customerGstin?: string | null
+): {
+  isConsistent: boolean;
+  posStateName: string;
+  gstStateCode?: string;
+  gstStateName?: string;
+  warning?: string;
+} {
+  const cleanPos = (posStateCode || '').trim();
+  const posStateName = GST_STATE_MAP[cleanPos] || 'Unknown State';
+
+  if (!customerGstin || customerGstin.trim().length < 2) {
+    return {
+      isConsistent: true,
+      posStateName,
+    };
+  }
+
+  const cleanGst = customerGstin.trim().toUpperCase();
+  const gstStateCode = cleanGst.substring(0, 2);
+  const gstStateName = GST_STATE_MAP[gstStateCode] || 'Unknown State';
+
+  if (cleanPos && cleanPos !== gstStateCode) {
+    return {
+      isConsistent: false,
+      posStateName,
+      gstStateCode,
+      gstStateName,
+      warning: `Place of Supply (${posStateName} [${cleanPos}]) differs from Customer GSTIN registered state (${gstStateName} [${gstStateCode}]). Ensure this matches the actual delivery destination/place of supply.`,
+    };
+  }
+
+  return {
+    isConsistent: true,
+    posStateName,
+    gstStateCode,
+    gstStateName,
+  };
+}
+

@@ -18,9 +18,9 @@ productRouter.get('/export', (req, res, next) => productController.exportCsv(req
 productRouter.get('/:id', (req, res, next) => productController.getProductById(req, res, next));
 
 /**
- * Management Routes: Manager+ (ADMIN, DGM, AGM, MANAGER)
+ * Management Routes: Manager+ (ADMIN, MANAGER)
  */
-const MANAGER_ROLES = [Role.ADMIN, Role.DGM, Role.AGM, Role.MANAGER];
+const MANAGER_ROLES = [Role.ADMIN, Role.MANAGER];
 
 productRouter.post(
   '/',

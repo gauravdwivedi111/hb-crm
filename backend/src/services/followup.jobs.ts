@@ -89,7 +89,7 @@ export async function checkOverdueFollowups(): Promise<{
       emailsToDispatch.push({
         to: followup.assignedTo.email,
         subject: `[HB CRM Alert] Follow-up Overdue: ${targetLabel}`,
-        body: `Hello ${followup.assignedTo.name},\n\nA scheduled follow-up for "${targetLabel}" is now overdue.\n\nDue Date: ${formattedDue}\nPurpose: ${followup.purpose || 'Follow-up'}\n\nPlease log in to HB CRM to review and update your follow-up:\nhttp://localhost:5173\n\nBest regards,\nHB CRM Notifications`,
+        body: `Hello ${followup.assignedTo.name},\n\nA scheduled follow-up for "${targetLabel}" is now overdue.\n\nDue Date: ${formattedDue}\nPurpose: ${followup.purpose || 'Follow-up'}\n\nPlease log in to HB CRM to review and update your follow-up:\n${config.frontendUrl}\n\nBest regards,\nHB CRM Notifications`,
       });
     }
 
@@ -107,7 +107,7 @@ export async function checkOverdueFollowups(): Promise<{
         emailsToDispatch.push({
           to: followup.assignedTo.supervisor.email,
           subject: `[HB CRM Alert] Team Follow-up Overdue: ${targetLabel} (${followup.assignedTo.name})`,
-          body: `Hello ${followup.assignedTo.supervisor.name},\n\nA follow-up assigned to your subordinate ${followup.assignedTo.name} for "${targetLabel}" is overdue.\n\nDue Date: ${formattedDue}\nPurpose: ${followup.purpose || 'Follow-up'}\n\nPlease check your Team Dashboard on HB CRM:\nhttp://localhost:5173\n\nBest regards,\nHB CRM Notifications`,
+          body: `Hello ${followup.assignedTo.supervisor.name},\n\nA follow-up assigned to your subordinate ${followup.assignedTo.name} for "${targetLabel}" is overdue.\n\nDue Date: ${formattedDue}\nPurpose: ${followup.purpose || 'Follow-up'}\n\nPlease check your Team Dashboard on HB CRM:\n${config.frontendUrl}\n\nBest regards,\nHB CRM Notifications`,
         });
       }
     }

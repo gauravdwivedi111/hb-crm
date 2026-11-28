@@ -60,9 +60,11 @@ export const LoginPage: React.FC = () => {
       <div className="max-w-md w-full">
         {/* Brand Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-brand-600 text-white font-bold text-xl shadow-md shadow-brand-500/20 mb-3">
-            HB
-          </div>
+          <img
+            src="/hb-polytech-logo.png"
+            alt="HB Polytech Industries"
+            className="h-16 w-auto mx-auto object-contain mb-3 drop-shadow-xs"
+          />
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Sign in to HB CRM</h1>
           <p className="text-sm text-slate-500 mt-1">Enterprise Lead & Sales Management System</p>
         </div>

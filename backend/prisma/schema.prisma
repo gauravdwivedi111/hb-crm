@@ -10,8 +10,6 @@ datasource db {
 enum Role {
   ADMIN
   MANAGER
-  AGM
-  DGM
   EMPLOYEE
 }
 
@@ -46,6 +44,7 @@ enum ActivityType {
   STATUS_CHANGED
   ENQUIRY_ASSIGNED
   FOLLOW_UP_SCHEDULED
+  SALES_ORDER_CREATED
 }
 
 enum FollowupStatus {
@@ -73,6 +72,23 @@ enum QuotationStatus {
   EXPIRED
 }
 
+enum SalesOrderStatus {
+  DRAFT
+  CONFIRMED
+  IN_PACKING
+  PARTIALLY_DISPATCHED
+  DISPATCHED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  UNPAID
+  ADVANCE_RECEIVED
+  PARTIALLY_PAID
+  FULLY_PAID
+}
+
 model User {
   id                String    @id @default(cuid())
   name              String
@@ -96,6 +112,7 @@ model User {
   activities          Activity[]
   followups           Followup[]
   quotations          Quotation[]
+  salesOrders         SalesOrder[]
   attachments         Attachment[]
   notifications       Notification[]
   auditLogs           AuditLog[]
@@ -141,6 +158,7 @@ model Customer {
 
   enquiries      Enquiry[]
   followups      Followup[]
+  salesOrders    SalesOrder[]
   attachments    Attachment[]
 
   @@index([phone])
@@ -176,6 +194,7 @@ model Enquiry {
   followups        Followup[]
   statusHistory    StatusHistory[]
   quotations       Quotation[]
+  salesOrders      SalesOrder[]
   attachments      Attachment[]
 
   @@index([assignedToId])
@@ -259,8 +278,58 @@ model Quotation {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
+  salesOrders     SalesOrder[]
+
   @@index([enquiryId])
   @@index([quotationNumber])
+}
+
+model SalesOrder {
+  id                    String           @id @default(cuid())
+  orderNumber           String?          @unique
+  enquiryId             String?
+  enquiry               Enquiry?         @relation(fields: [enquiryId], references: [id])
+  quotationId           String?
+  quotation             Quotation?       @relation(fields: [quotationId], references: [id])
+  customerId            String
+  customer              Customer         @relation(fields: [customerId], references: [id])
+  createdById           String
+  createdBy             User             @relation(fields: [createdById], references: [id])
+  status                SalesOrderStatus @default(CONFIRMED)
+  paymentStatus         PaymentStatus    @default(UNPAID)
+  customerPoNumber      String?
+  customerPoDate        DateTime?
+  customerName          String?
+  customerPhone         String?
+  companyName           String?
+  billingAddress        String?
+  shippingAddress       String?
+  customerGstin         String?
+  subtotal              Decimal?
+  taxAmount             Decimal?
+  totalAmount           Decimal?
+  advanceAmount         Decimal?         @default(0)
+  balanceAmount         Decimal?
+  paymentTerms          String?
+  paymentReference      String?
+  items                 Json?
+  transporterName       String?
+  lrNumber              String?
+  vehicleNumber         String?
+  ewayBillNumber        String?
+  expectedDeliveryDate  DateTime?
+  dispatchedAt          DateTime?
+  notes                 String?
+  createdAt             DateTime         @default(now())
+  updatedAt             DateTime         @updatedAt
+
+  @@index([orderNumber])
+  @@index([customerId])
+  @@index([enquiryId])
+  @@index([quotationId])
+  @@index([status])
+  @@index([paymentStatus])
+  @@index([createdById])
 }
 
 model Attachment {

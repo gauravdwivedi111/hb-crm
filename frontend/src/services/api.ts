@@ -2,6 +2,7 @@ import {
   AuthResponseData,
   DashboardMeData,
   User,
+  Role,
   Enquiry,
   EnquiryListResponse,
   EnquiriesQueryParams,
@@ -13,6 +14,7 @@ import {
   FollowupStatus,
   SubordinateMetrics,
   Quotation,
+  QuotationLineItem,
   Attachment,
   CreateQuotationPayload,
   TransitionQuotationPayload,
@@ -39,6 +41,13 @@ import {
   CreateProductPayload,
   UpdateProductPayload,
   BulkProductUpsertResult,
+  SalesOrder,
+  SalesOrderListResponse,
+  SalesOrdersQueryParams,
+  CreateSalesOrderPayload,
+  UpdateSalesOrderStatusPayload,
+  UpdateDispatchPayload,
+  UpdateSalesOrderPaymentPayload,
 } from '../types/api.types';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001';
@@ -539,6 +548,40 @@ export const api = {
       }
       return res as Quotation;
     },
+
+    async createRevision(
+      quotationId: string,
+      payload: Partial<CreateQuotationPayload>,
+    ): Promise<Quotation> {
+      const res = await request<{ status: string; data: Quotation } | Quotation>(
+        `/quotations/${encodeURIComponent(quotationId)}/revise`,
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        },
+      );
+      if ('data' in res && res.data) {
+        return res.data;
+      }
+      return res as Quotation;
+    },
+
+    async calculate(payload: {
+      items: QuotationLineItem[];
+      placeOfSupplyStateCode?: string | null;
+      placeOfSupplyName?: string | null;
+      customerGstin?: string | null;
+      applyRoundOff?: boolean;
+    }): Promise<unknown> {
+      const res = await request<{ status: string; data: unknown } | unknown>('/quotations/calculate', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+      if (res && typeof res === 'object' && 'data' in res) {
+        return (res as { data: unknown }).data;
+      }
+      return res;
+    },
   },
 
   // Attachment methods
@@ -651,6 +694,16 @@ export const api = {
         body: JSON.stringify(payload),
       });
       return res.user;
+    },
+
+    async update(
+      id: string,
+      payload: { name?: string; role?: Role; supervisorId?: string | null },
+    ): Promise<AdminUser> {
+      return request<AdminUser>(`/users/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
     },
 
     async setStatus(id: string, isActive: boolean): Promise<AdminUser> {
@@ -872,6 +925,100 @@ export const api = {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
+    },
+  },
+
+  // Sales Order methods
+  salesOrders: {
+    async list(params?: SalesOrdersQueryParams): Promise<SalesOrderListResponse> {
+      const query = new URLSearchParams();
+      if (params?.page) query.append('page', params.page.toString());
+      if (params?.limit) query.append('limit', params.limit.toString());
+      if (params?.status) query.append('status', params.status);
+      if (params?.paymentStatus) query.append('paymentStatus', params.paymentStatus);
+      if (params?.search) query.append('search', params.search);
+      if (params?.customerId) query.append('customerId', params.customerId);
+      if (params?.enquiryId) query.append('enquiryId', params.enquiryId);
+
+      const qs = query.toString();
+      const path = qs ? `/sales-orders?${qs}` : '/sales-orders';
+      const res = await request<SalesOrderListResponse>(path);
+      return res;
+    },
+
+    async getById(id: string): Promise<SalesOrder> {
+      const res = await request<{ status?: string; success?: boolean; data: SalesOrder } | SalesOrder>(
+        `/sales-orders/${encodeURIComponent(id)}`,
+      );
+      if ('data' in res && res.data) {
+        return res.data;
+      }
+      return res as SalesOrder;
+    },
+
+    async create(payload: CreateSalesOrderPayload): Promise<SalesOrder> {
+      const res = await request<{ status?: string; success?: boolean; data: SalesOrder } | SalesOrder>(
+        '/sales-orders',
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        },
+      );
+      if ('data' in res && res.data) {
+        return res.data;
+      }
+      return res as SalesOrder;
+    },
+
+    async updateStatus(
+      id: string,
+      payload: UpdateSalesOrderStatusPayload,
+    ): Promise<SalesOrder> {
+      const res = await request<{ status?: string; success?: boolean; data: SalesOrder } | SalesOrder>(
+        `/sales-orders/${encodeURIComponent(id)}/status`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        },
+      );
+      if ('data' in res && res.data) {
+        return res.data;
+      }
+      return res as SalesOrder;
+    },
+
+    async updateDispatch(
+      id: string,
+      payload: UpdateDispatchPayload,
+    ): Promise<SalesOrder> {
+      const res = await request<{ status?: string; success?: boolean; data: SalesOrder } | SalesOrder>(
+        `/sales-orders/${encodeURIComponent(id)}/dispatch`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        },
+      );
+      if ('data' in res && res.data) {
+        return res.data;
+      }
+      return res as SalesOrder;
+    },
+
+    async updatePayment(
+      id: string,
+      payload: UpdateSalesOrderPaymentPayload,
+    ): Promise<SalesOrder> {
+      const res = await request<{ status?: string; success?: boolean; data: SalesOrder } | SalesOrder>(
+        `/sales-orders/${encodeURIComponent(id)}/payment`,
+        {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        },
+      );
+      if ('data' in res && res.data) {
+        return res.data;
+      }
+      return res as SalesOrder;
     },
   },
 };

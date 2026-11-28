@@ -12,12 +12,22 @@ import {
   BadRequestError,
   ForbiddenError,
 } from '../utils/errors.js';
+import {
+  calculateDocumentFinancials,
+  TaxCalculationLineItem,
+  SUPPLIER_STATE_CODE,
+  SUPPLIER_STATE_NAME,
+  CalculateTaxesOptions,
+  TaxCalculationResult,
+} from '../utils/taxCalculator.js';
 
 export interface QuotationLineItem {
   description: string;
+  hsnCode?: string | null;
   quantity: number;
   unitPrice: number;
   taxRate: number;
+  unit?: string | null;
   amount?: number;
 }
 
@@ -35,11 +45,19 @@ export interface CreateQuotationInput {
   customerName?: string | null;
   customerPhone?: string | null;
   companyName?: string | null;
+  placeOfSupplyStateCode?: string | null;
+  placeOfSupplyName?: string | null;
+  documentType?: 'QUOTATION' | 'PROFORMA_INVOICE' | 'TAX_INVOICE' | null;
+  billingAddress?: string | null;
+  shippingAddress?: string | null;
+  customerGstin?: string | null;
+  applyRoundOff?: boolean;
 }
 
 export interface TransitionQuotationStatusInput {
   status: QuotationStatus;
   notes?: string | null;
+  forceExpired?: boolean;
 }
 
 export interface ListQuotationsQuery {
@@ -193,49 +211,69 @@ export class QuotationService {
       throw new ForbiddenError('You do not have access to this enquiry.');
     }
 
-    // Generate next sequential quotationNumber (e.g. QT-1029)
-    const allQuotes = await prisma.quotation.findMany({
+    // Generate next sequential quotationNumber (e.g. QT-1029) via recent indexed records
+    const recentQuotes = await prisma.quotation.findMany({
       where: { quotationNumber: { not: null } },
+      orderBy: { createdAt: 'desc' },
+      take: 25,
       select: { quotationNumber: true },
     });
     let maxNum = 1000;
-    for (const item of allQuotes) {
+    for (const item of recentQuotes) {
       const match = item.quotationNumber ? item.quotationNumber.match(/QT-(\d+)/) : null;
       if (match && match[1]) {
         const n = parseInt(match[1], 10);
         if (!isNaN(n) && n > maxNum) maxNum = n;
       }
     }
+    if (maxNum === 1000) {
+      const count = await prisma.quotation.count();
+      maxNum = 1000 + count;
+    }
     const nextQuotationNumber = `QT-${maxNum + 1}`;
 
-    // Calculate line item totals if provided
-    let calculatedSubtotal = 0;
-    let calculatedTax = 0;
-    let calculatedTotal = 0;
+    const customerGstin = input.customerGstin || targetEnquiry.customer?.gstNumber || null;
+    const placeOfSupplyCode = input.placeOfSupplyStateCode || (customerGstin ? customerGstin.substring(0, 2) : SUPPLIER_STATE_CODE);
 
-    if (input.items && Array.isArray(input.items) && input.items.length > 0) {
-      for (const item of input.items) {
-        const qty = Number(item.quantity) || 1;
-        const price = Number(item.unitPrice) || 0;
-        const taxRate = Number(item.taxRate) || 0;
-        const lineTotal = qty * price;
-        const lineTax = lineTotal * (taxRate / 100);
-        calculatedSubtotal += lineTotal;
-        calculatedTax += lineTax;
-      }
-      calculatedTotal = calculatedSubtotal + calculatedTax;
-    } else if (input.amount != null) {
-      calculatedTotal = Number(input.amount);
-      calculatedSubtotal = calculatedTotal;
-    }
+    // Compute via decimal financial calculator
+    const calculation = calculateDocumentFinancials({
+      items: (input.items || []) as TaxCalculationLineItem[],
+      placeOfSupplyStateCode: placeOfSupplyCode,
+      placeOfSupplyName: input.placeOfSupplyName || SUPPLIER_STATE_NAME,
+      customerGstin,
+      applyRoundOff: Boolean(input.applyRoundOff),
+    });
 
-    const finalSubtotal = input.subtotal != null ? new Prisma.Decimal(input.subtotal.toString()) : new Prisma.Decimal(calculatedSubtotal.toFixed(2));
-    const finalTaxAmount = input.taxAmount != null ? new Prisma.Decimal(input.taxAmount.toString()) : new Prisma.Decimal(calculatedTax.toFixed(2));
-    const finalTotalAmount = input.totalAmount != null ? new Prisma.Decimal(input.totalAmount.toString()) : new Prisma.Decimal(calculatedTotal.toFixed(2));
+    const finalSubtotal = new Prisma.Decimal(calculation.subtotal.toFixed(2));
+    const finalTaxAmount = new Prisma.Decimal(calculation.totalTax.toFixed(2));
+    const finalTotalAmount = new Prisma.Decimal(calculation.grandTotal.toFixed(2));
 
     const customerName = input.customerName || targetEnquiry.customer?.name || targetEnquiry.companyName || '';
     const customerPhone = input.customerPhone || targetEnquiry.customer?.phone || targetEnquiry.phone || '';
     const companyName = input.companyName || targetEnquiry.companyName || targetEnquiry.customer?.companyName || '';
+
+    // Build rich payload for items that preserves line items array AND adds document metadata
+    const itemsPayload = {
+      documentType: input.documentType || 'QUOTATION',
+      placeOfSupply: calculation.placeOfSupply,
+      placeOfSupplyStateCode: calculation.placeOfSupplyStateCode,
+      isInterState: calculation.isInterState,
+      isUnionTerritory: calculation.isUnionTerritory,
+      cgstTotal: calculation.cgstTotal,
+      sgstTotal: calculation.sgstTotal,
+      utgstTotal: calculation.utgstTotal,
+      igstTotal: calculation.igstTotal,
+      roundOff: calculation.roundOff,
+      amountInWords: calculation.amountInWords,
+      taxInWords: calculation.taxInWords,
+      taxSlabs: calculation.taxSlabs,
+      customerGstin,
+      billingAddress: input.billingAddress || targetEnquiry.customer?.location || null,
+      shippingAddress: input.shippingAddress || targetEnquiry.customer?.location || null,
+      lineItems: calculation.items,
+      items: calculation.items, // backward-compat array
+      validationWarnings: calculation.validationWarnings,
+    };
 
     const quotation = await prisma.$transaction(async (tx) => {
       const created = await tx.quotation.create({
@@ -248,7 +286,7 @@ export class QuotationService {
           subtotal: finalSubtotal,
           taxAmount: finalTaxAmount,
           totalAmount: finalTotalAmount,
-          items: input.items ? (input.items as unknown as Prisma.InputJsonValue) : Prisma.JsonNull,
+          items: itemsPayload as unknown as Prisma.InputJsonValue,
           terms: input.terms?.trim() || null,
           notes: input.notes?.trim() || null,
           customerName,
@@ -402,6 +440,16 @@ export class QuotationService {
     const currentStatus = quotation.status;
     const nextStatus = input.status;
 
+    // Phase 6: Block status transition to ACCEPTED if quotation has expired
+    if (nextStatus === QuotationStatus.ACCEPTED) {
+      const now = new Date();
+      if (quotation.validUntil && new Date(quotation.validUntil) < now && !input.forceExpired) {
+        throw new BadRequestError(
+          `This quotation expired on ${new Date(quotation.validUntil).toLocaleDateString('en-IN')}. Please create a revision or extend validity before accepting.`
+        );
+      }
+    }
+
     const allowedNext = LEGAL_TRANSITIONS[currentStatus] || [];
     if (!allowedNext.includes(nextStatus)) {
       throw new BadRequestError(
@@ -518,13 +566,16 @@ export class QuotationService {
    * Retrieves a single quotation for public client view without requiring internal auth.
    */
   public async getPublicQuotation(identifier: string) {
-    const quotation = await prisma.quotation.findFirst({
-      where: {
-        OR: [
-          { id: identifier },
-          { quotationNumber: identifier },
-        ],
-      },
+    const cleanId = identifier.trim();
+
+    // Anti-scraping protection: strictly disallow sequential quotationNumber enumeration (QT-XXXX).
+    // Public view is strictly secured by unique non-sequential entity ID (CUID).
+    if (cleanId.toUpperCase().startsWith('QT-')) {
+      throw new NotFoundError('Quotation not found');
+    }
+
+    const quotation = await prisma.quotation.findUnique({
+      where: { id: cleanId },
       include: {
         createdBy: {
           select: { id: true, name: true, email: true, role: true, phone: true },
@@ -545,6 +596,180 @@ export class QuotationService {
     }
 
     return quotation;
+  }
+
+  /**
+   * Creates a formal revision of an existing quotation (e.g. QT-1036 -> QT-1036-R1).
+   * Preserves historical records by marking original as REVISED and maintaining revision trail.
+   */
+  public async createRevision(
+    user: AuthUserPayload,
+    quotationId: string,
+    input: Partial<CreateQuotationInput>,
+  ) {
+    const original = await prisma.quotation.findUnique({
+      where: { id: quotationId },
+      include: {
+        enquiry: {
+          include: { customer: true },
+        },
+      },
+    });
+
+    if (!original) {
+      throw new NotFoundError('Original quotation not found');
+    }
+
+    const hasAccess = await canAccessEnquiry(user, original.enquiryId);
+    if (!hasAccess) {
+      throw new ForbiddenError('You do not have access to revise this quotation');
+    }
+
+    // Determine base quotation number (strip any existing -R\d+)
+    const baseNumber = original.quotationNumber
+      ? original.quotationNumber.replace(/-R\d+$/, '')
+      : `QT-${Date.now()}`;
+
+    // Find all revisions for this baseNumber
+    const existingRevisions = await prisma.quotation.findMany({
+      where: {
+        quotationNumber: {
+          startsWith: baseNumber,
+        },
+      },
+      select: { quotationNumber: true },
+    });
+
+    let highestRev = 0;
+    for (const q of existingRevisions) {
+      if (!q.quotationNumber) continue;
+      const match = q.quotationNumber.match(new RegExp(`^${baseNumber}-R(\\d+)$`));
+      if (match && match[1]) {
+        const revNum = parseInt(match[1], 10);
+        if (!isNaN(revNum) && revNum > highestRev) highestRev = revNum;
+      }
+    }
+
+    const nextQuotationNumber = `${baseNumber}-R${highestRev + 1}`;
+
+    // Extract original items payload if not provided
+    const origJson = original.items as Record<string, unknown> | null;
+    const origLineItems = (
+      origJson?.items ||
+      origJson?.lineItems ||
+      (Array.isArray(origJson) ? origJson : [])
+    ) as QuotationLineItem[];
+
+    const lineItemsToUse = input.items && input.items.length > 0 ? input.items : origLineItems;
+    const customerGstin = input.customerGstin || (origJson?.customerGstin as string) || original.enquiry.customer?.gstNumber || null;
+    const placeOfSupplyCode = input.placeOfSupplyStateCode ||
+      (origJson?.placeOfSupplyStateCode as string) ||
+      (customerGstin ? customerGstin.substring(0, 2) : SUPPLIER_STATE_CODE);
+
+    const calculation = calculateDocumentFinancials({
+      items: lineItemsToUse as TaxCalculationLineItem[],
+      placeOfSupplyStateCode: placeOfSupplyCode,
+      placeOfSupplyName: input.placeOfSupplyName || (origJson?.placeOfSupply as string) || SUPPLIER_STATE_NAME,
+      customerGstin,
+      applyRoundOff: input.applyRoundOff !== undefined ? Boolean(input.applyRoundOff) : Boolean(origJson?.roundOff),
+    });
+
+    const finalSubtotal = new Prisma.Decimal(calculation.subtotal.toFixed(2));
+    const finalTaxAmount = new Prisma.Decimal(calculation.totalTax.toFixed(2));
+    const finalTotalAmount = new Prisma.Decimal(calculation.grandTotal.toFixed(2));
+
+    const customerName = input.customerName || original.customerName || original.enquiry.customer?.name || '';
+    const customerPhone = input.customerPhone || original.customerPhone || original.enquiry.phone || '';
+    const companyName = input.companyName || original.companyName || original.enquiry.companyName || '';
+
+    const itemsPayload = {
+      documentType: input.documentType || (origJson?.documentType as string) || 'QUOTATION',
+      placeOfSupply: calculation.placeOfSupply,
+      placeOfSupplyStateCode: calculation.placeOfSupplyStateCode,
+      isInterState: calculation.isInterState,
+      isUnionTerritory: calculation.isUnionTerritory,
+      cgstTotal: calculation.cgstTotal,
+      sgstTotal: calculation.sgstTotal,
+      utgstTotal: calculation.utgstTotal,
+      igstTotal: calculation.igstTotal,
+      roundOff: calculation.roundOff,
+      amountInWords: calculation.amountInWords,
+      taxInWords: calculation.taxInWords,
+      taxSlabs: calculation.taxSlabs,
+      customerGstin,
+      billingAddress: input.billingAddress || (origJson?.billingAddress as string) || original.enquiry.customer?.location || null,
+      shippingAddress: input.shippingAddress || (origJson?.shippingAddress as string) || original.enquiry.customer?.location || null,
+      lineItems: calculation.items,
+      items: calculation.items,
+      validationWarnings: calculation.validationWarnings,
+      revisedFrom: original.quotationNumber,
+      revisedFromId: original.id,
+    };
+
+    const newQuotation = await prisma.$transaction(async (tx) => {
+      // Mark original as REVISED if not already revised
+      if (original.status !== QuotationStatus.REVISED) {
+        await tx.quotation.update({
+          where: { id: original.id },
+          data: { status: QuotationStatus.REVISED },
+        });
+      }
+
+      const created = await tx.quotation.create({
+        data: {
+          quotationNumber: nextQuotationNumber,
+          enquiryId: original.enquiryId,
+          createdById: user.userId,
+          status: QuotationStatus.CREATED,
+          amount: finalTotalAmount,
+          subtotal: finalSubtotal,
+          taxAmount: finalTaxAmount,
+          totalAmount: finalTotalAmount,
+          items: itemsPayload as unknown as Prisma.InputJsonValue,
+          terms: input.terms !== undefined ? (input.terms?.trim() || null) : original.terms,
+          notes: input.notes !== undefined ? (input.notes?.trim() || null) : original.notes,
+          customerName,
+          customerPhone,
+          companyName,
+          validUntil: input.validUntil ? new Date(input.validUntil) : original.validUntil,
+        },
+        include: {
+          createdBy: {
+            select: { id: true, name: true, email: true, role: true, phone: true },
+          },
+          enquiry: {
+            select: {
+              id: true,
+              enquiryCode: true,
+              companyName: true,
+              phone: true,
+              customer: true,
+            },
+          },
+        },
+      });
+
+      // Record Activity
+      await tx.activity.create({
+        data: {
+          enquiryId: original.enquiryId,
+          userId: user.userId,
+          type: ActivityType.REMARK_ADDED,
+          description: `Created revision ${nextQuotationNumber} of quotation ${original.quotationNumber || ''} for ₹${finalTotalAmount.toString()}`,
+        },
+      });
+
+      return created;
+    });
+
+    return newQuotation;
+  }
+
+  /**
+   * Helper calculation method for client-side live recalculation & validation.
+   */
+  public calculateFinancials(options: CalculateTaxesOptions): TaxCalculationResult {
+    return calculateDocumentFinancials(options);
   }
 }
 

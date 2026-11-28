@@ -18,7 +18,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 
-const MANAGER_ROLES: Role[] = ['ADMIN', 'DGM', 'AGM', 'MANAGER'];
+const MANAGER_ROLES: Role[] = ['ADMIN', 'MANAGER'];
 
 const ALL_ENQUIRY_STATUSES: { status: EnquiryStatus; label: string; bg: string; text: string; border: string; barColor: string }[] = [
   { status: 'NEW', label: 'New', bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200', barColor: 'bg-blue-500' },

@@ -30,13 +30,18 @@ export class EmailService {
     }
 
     // Smart recipient routing: local development domains (.local / .internal) have no public MX records.
-    // Automatically route them to the verified Super Admin email address so that delivery succeeds.
+    // If SEED_ADMIN_EMAIL is configured, route to it; otherwise log and skip external delivery.
     if (trimmedTo.endsWith('.local') || trimmedTo.endsWith('.internal')) {
-      const fallbackTarget = process.env.SEED_ADMIN_EMAIL?.trim() || 'gauravdubey964@gmail.com';
-      console.info(
-        `[Email] Routing local domain address "${trimmedTo}" to verified admin destination "${fallbackTarget}".`,
-      );
-      trimmedTo = fallbackTarget;
+      const fallbackTarget = process.env.SEED_ADMIN_EMAIL?.trim();
+      if (fallbackTarget && fallbackTarget.includes('@')) {
+        console.info(
+          `[Email] Routing local domain address "${trimmedTo}" to verified admin destination "${fallbackTarget}".`,
+        );
+        trimmedTo = fallbackTarget;
+      } else {
+        console.info(`[Email] Skipping external delivery for local domain address "${trimmedTo}".`);
+        return { success: true, loggedOnly: true };
+      }
     }
 
     console.info(

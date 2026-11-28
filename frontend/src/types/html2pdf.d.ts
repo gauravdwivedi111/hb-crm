@@ -11,14 +11,14 @@ declare module 'html2pdf.js' {
       scrollY?: number;
       scrollX?: number;
       windowWidth?: number;
-      [key: string]: any;
+      [key: string]: unknown;
     };
     jsPDF?: {
       unit?: string;
       format?: string | [number, number];
       orientation?: 'portrait' | 'landscape';
       compress?: boolean;
-      [key: string]: any;
+      [key: string]: unknown;
     };
     pagebreak?: {
       mode?: string | string[];
@@ -34,9 +34,9 @@ declare module 'html2pdf.js' {
     save(): Promise<void>;
     output(type: 'blob'): Promise<Blob>;
     output(type: 'dataurlstring'): Promise<string>;
-    output(type: string): Promise<any>;
+    output(type: string): Promise<unknown>;
     toPdf(): Html2PdfWorker;
-    get(type: string): Promise<any>;
+    get(type: string): Promise<unknown>;
   }
 
   function html2pdf(): Html2PdfWorker;

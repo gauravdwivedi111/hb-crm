@@ -404,7 +404,7 @@ export class FollowupService {
     if (user.role === Role.ADMIN) {
       // Admin is unrestricted
     } else if (isHierarchicalManager(user.role)) {
-      // Manager/AGM/DGM: must manage current assignee AND target assignee must be within caller's subordinate tree
+      // Manager: must manage current assignee AND target assignee must be within caller's subordinate tree
       const subordinates = await getSubordinateUserIds(user.userId);
       const allowedIds = [user.userId, ...subordinates];
 

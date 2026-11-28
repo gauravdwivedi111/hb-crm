@@ -373,21 +373,21 @@ export const ImportEnquiriesPage: React.FC = () => {
                 </span>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-100 text-xs">
-                  <thead className="bg-slate-50/75">
-                    <tr>
-                      <th className="px-4 py-3 text-left font-semibold text-slate-600 w-28">Row #</th>
-                      <th className="px-4 py-3 text-left font-semibold text-slate-600">Validation Failure Reason</th>
+              <div className="overflow-x-auto lg:overflow-x-visible">
+                <table className="w-full text-left border-collapse table-fixed text-xs border border-slate-200">
+                  <thead>
+                    <tr className="bg-slate-100/90 border-b border-slate-300 text-[10px] font-bold text-slate-700 uppercase tracking-wider divide-x divide-slate-200">
+                      <th className="px-3 py-2.5 w-24">Row #</th>
+                      <th className="px-3 py-2.5">Validation Failure Reason</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
+                  <tbody className="divide-y divide-slate-200/60">
                     {importResult.errors.map((err, idx) => (
-                      <tr key={idx} className="hover:bg-amber-50/40 transition-colors">
-                        <td className="px-4 py-3 font-mono font-bold text-slate-700 whitespace-nowrap">
+                      <tr key={idx} className="odd:bg-white even:bg-slate-50/70 hover:bg-amber-50/40 transition-colors divide-x divide-slate-200/60">
+                        <td className="px-3 py-2 font-mono font-bold text-slate-700 whitespace-nowrap text-xs">
                           Row {err.row}
                         </td>
-                        <td className="px-4 py-3 text-red-600 font-medium">
+                        <td className="px-3 py-2 text-rose-600 font-medium text-xs">
                           {err.reason}
                         </td>
                       </tr>

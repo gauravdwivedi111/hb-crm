@@ -187,21 +187,21 @@ export const TeamDashboardPage: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto lg:overflow-x-visible">
+            <table className="w-full text-left border-collapse table-fixed text-xs border border-slate-200">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  <th className="py-3.5 px-4">Team Member</th>
-                  <th className="py-3.5 px-4">Role</th>
-                  <th className="py-3.5 px-4">Assigned Total</th>
-                  <th className="py-3.5 px-4">Contacted</th>
-                  <th className="py-3.5 px-4">Overdue Follow-ups</th>
-                  <th className="py-3.5 px-4">Quotes Pending</th>
-                  <th className="py-3.5 px-4">Conversion Rate (Mo)</th>
-                  <th className="py-3.5 px-4 text-right">Drill Down</th>
+                <tr className="bg-slate-100/90 border-b border-slate-300 text-[10px] font-bold text-slate-700 uppercase tracking-wider divide-x divide-slate-200">
+                  <th className="py-2.5 px-3 w-[24%]">Team Member</th>
+                  <th className="py-2.5 px-3 w-[11%]">Role</th>
+                  <th className="py-2.5 px-3 w-[13%]">Assigned Total</th>
+                  <th className="py-2.5 px-3 w-[11%]">Contacted</th>
+                  <th className="py-2.5 px-3 w-[13%]">Overdue Follow-ups</th>
+                  <th className="py-2.5 px-3 w-[11%]">Quotes Pending</th>
+                  <th className="py-2.5 px-3 w-[11%]">Conversion Rate (Mo)</th>
+                  <th className="py-2.5 px-3 w-[6%] text-right">Drill Down</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs">
+              <tbody className="divide-y divide-slate-200/60 text-xs">
                 {team.map((member) => {
                   const overdue = member.followups?.overdue || member.overdueCount || 0;
                   const convColor = getConversionColorClass(member.conversionRateThisMonth);
@@ -218,19 +218,19 @@ export const TeamDashboardPage: React.FC = () => {
                     <tr
                       key={member.user.id}
                       onClick={() => navigate(`/team/${member.user.id}`)}
-                      className="hover:bg-slate-50/80 cursor-pointer transition-colors group"
+                      className="odd:bg-white even:bg-slate-50/70 hover:bg-sky-50/50 cursor-pointer transition-colors group divide-x divide-slate-200/60"
                     >
                       {/* Name & Avatar */}
-                      <td className="py-4 px-4">
-                        <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-xl bg-brand-50 border border-brand-200 flex items-center justify-center text-brand-700 font-extrabold text-sm shrink-0 shadow-xs">
+                      <td className="py-2.5 px-3 align-middle">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-sky-50 border border-sky-200 flex items-center justify-center text-sky-700 font-extrabold text-xs shrink-0 shadow-xs">
                             {initials}
                           </div>
-                          <div>
-                            <p className="font-bold text-slate-900 group-hover:text-brand-600 transition-colors text-sm underline decoration-transparent group-hover:decoration-brand-300 underline-offset-2">
+                          <div className="min-w-0 flex-1 truncate">
+                            <p className="font-bold text-slate-900 group-hover:text-brand-600 transition-colors text-xs truncate underline decoration-transparent group-hover:decoration-brand-300 underline-offset-2" title={member.user.name}>
                               {member.user.name}
                             </p>
-                            <span className="text-[11px] text-slate-400 font-mono">
+                            <span className="text-[10px] text-slate-400 font-mono block truncate" title={member.user.email}>
                               {member.user.email}
                             </span>
                           </div>
@@ -238,8 +238,8 @@ export const TeamDashboardPage: React.FC = () => {
                       </td>
 
                       {/* Role */}
-                      <td className="py-4 px-4">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border border-slate-200 bg-slate-50 text-slate-700">
+                      <td className="py-2.5 px-3 align-middle">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border border-slate-200 bg-slate-50 text-slate-700">
                           {member.user.role === 'ADMIN' ? (
                             <ShieldCheck className="w-3 h-3 text-brand-600" />
                           ) : (
@@ -250,9 +250,9 @@ export const TeamDashboardPage: React.FC = () => {
                       </td>
 
                       {/* Assigned Total & Month */}
-                      <td className="py-4 px-4">
-                        <div className="space-y-1">
-                          <span className="font-extrabold text-slate-900 text-sm">
+                      <td className="py-2.5 px-3 align-middle">
+                        <div className="space-y-0.5">
+                          <span className="font-extrabold text-slate-900 text-xs">
                             {member.assignedCount}
                           </span>
                           <div className="text-[10px] text-slate-400">
@@ -262,11 +262,11 @@ export const TeamDashboardPage: React.FC = () => {
                       </td>
 
                       {/* Contacted */}
-                      <td className="py-4 px-4">
-                        <span className="font-semibold text-slate-800">
+                      <td className="py-2.5 px-3 align-middle">
+                        <span className="font-semibold text-slate-800 text-xs">
                           {member.contactedCount}
                         </span>
-                        <span className="text-[11px] text-slate-400 ml-1">
+                        <span className="text-[10px] text-slate-400 ml-1">
                           (
                           {member.assignedCount > 0
                             ? Math.round((member.contactedCount / member.assignedCount) * 100)
@@ -276,38 +276,38 @@ export const TeamDashboardPage: React.FC = () => {
                       </td>
 
                       {/* Overdue Follow-ups */}
-                      <td className="py-4 px-4">
+                      <td className="py-2.5 px-3 align-middle">
                         {overdue > 0 ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold bg-rose-50 text-rose-700 border border-rose-200 animate-pulse">
-                            <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-50 text-rose-700 border border-rose-200 animate-pulse">
+                            <AlertCircle className="w-3 h-3 text-rose-600" />
                             {overdue} Overdue
                           </span>
                         ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-500">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500">
                             0
                           </span>
                         )}
                       </td>
 
                       {/* Quotes Pending */}
-                      <td className="py-4 px-4">
-                        <div className="flex items-center gap-1 text-slate-700 font-semibold">
-                          <FileText className="w-3.5 h-3.5 text-purple-600" />
+                      <td className="py-2.5 px-3 align-middle">
+                        <div className="flex items-center gap-1 text-slate-700 font-semibold text-xs">
+                          <FileText className="w-3 h-3 text-purple-600" />
                           <span>{member.quotationsPendingResponse}</span>
                         </div>
                       </td>
 
                       {/* Conversion Rate */}
-                      <td className="py-4 px-4">
-                        <div className="space-y-1">
+                      <td className="py-2.5 px-3 align-middle">
+                        <div className="space-y-0.5">
                           <span
-                            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${convColor.bg} ${convColor.text} ${convColor.border}`}
+                            className={`inline-flex items-center px-2 py-0.2 rounded-full text-[10px] font-extrabold border ${convColor.bg} ${convColor.text} ${convColor.border}`}
                           >
                             {member.conversionRateThisMonth}%
                           </span>
-                          <div className="w-20 bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                          <div className="w-16 bg-slate-100 rounded-full h-1 overflow-hidden">
                             <div
-                              className={`h-1.5 rounded-full ${convColor.bar}`}
+                              className={`h-1 rounded-full ${convColor.bar}`}
                               style={{ width: `${Math.min(100, member.conversionRateThisMonth)}%` }}
                             />
                           </div>
@@ -315,7 +315,7 @@ export const TeamDashboardPage: React.FC = () => {
                       </td>
 
                       {/* Drill Down */}
-                      <td className="py-4 px-4 text-right">
+                      <td className="py-2.5 px-3 align-middle text-right">
                         <button
                           type="button"
                           onClick={(e) => {

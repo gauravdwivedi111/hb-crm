@@ -52,7 +52,7 @@ import { CreateQuotationModal } from '../components/CreateQuotationModal';
 import { ViewQuotationModal } from '../components/ViewQuotationModal';
 import { parseGSTIN, openGstPortal } from '../utils/gstUtils';
 
-const MANAGER_ROLES: Role[] = ['ADMIN', 'DGM', 'AGM', 'MANAGER'];
+const MANAGER_ROLES: Role[] = ['ADMIN', 'MANAGER'];
 
 export const EnquiryDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();

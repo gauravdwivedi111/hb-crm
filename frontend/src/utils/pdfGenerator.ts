@@ -94,9 +94,9 @@ export async function shareQuotationPdfViaWhatsApp(
       });
       return { sharedViaNative: true, pdfDownloaded: false };
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     // If user cancelled share sheet, do not fail
-    if (err.name === 'AbortError') {
+    if ((err as { name?: string })?.name === 'AbortError') {
       return { sharedViaNative: true, pdfDownloaded: false };
     }
     console.warn('Native file share unavailable or failed, falling back to download + WhatsApp Web:', err);

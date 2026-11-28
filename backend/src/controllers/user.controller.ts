@@ -16,6 +16,12 @@ export const updateUserStatusSchema = z.object({
   isActive: z.boolean(),
 });
 
+export const updateUserSchema = z.object({
+  name: z.string().min(2, 'Name must be at least 2 characters long').optional(),
+  role: z.nativeEnum(Role).optional(),
+  supervisorId: z.string().nullable().optional(),
+});
+
 export const updateUserPasswordSchema = z.object({
   newPassword: z.string().min(8, 'Password must be at least 8 characters long'),
 });
@@ -94,6 +100,41 @@ export class UserController {
       res.status(200).json({
         status: 'success',
         message: `User account ${isActive ? 'reactivated' : 'deactivated'} successfully`,
+        data: user,
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  /**
+   * PATCH /users/:id
+   * Admin-only update of user details (name, role, supervisorId).
+   */
+  public async updateUser(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      if (!req.user) {
+        throw new UnauthorizedError();
+      }
+
+      const rawId = req.params.id;
+      const targetUserId = Array.isArray(rawId) ? rawId[0] : rawId;
+      if (!targetUserId) {
+        throw new z.ZodError([
+          {
+            code: z.ZodIssueCode.custom,
+            message: 'User ID is required in URL path',
+            path: ['id'],
+          },
+        ]);
+      }
+
+      const input = updateUserSchema.parse(req.body);
+      const user = await userService.updateUser(req.user.userId, targetUserId, input);
+
+      res.status(200).json({
+        status: 'success',
+        message: `User "${user.name}" updated successfully`,
         data: user,
       });
     } catch (error) {

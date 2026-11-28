@@ -10,7 +10,7 @@ reportRouter.use(requireAuth);
 // 1. GET /reports/performance - Manager+ performance reporting
 reportRouter.get(
   '/performance',
-  requireRole(Role.ADMIN, Role.DGM, Role.AGM, Role.MANAGER),
+  requireRole(Role.ADMIN, Role.MANAGER),
   (req, res, next) => {
     reportController.getPerformance(req, res, next);
   },

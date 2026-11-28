@@ -3,16 +3,11 @@ import { prisma } from '../prisma/client.js';
 import { AuthUserPayload } from '../types/auth.types.js';
 
 export const isManagerPlus = (role: Role): boolean => {
-  return (
-    role === Role.ADMIN ||
-    role === Role.MANAGER ||
-    role === Role.AGM ||
-    role === Role.DGM
-  );
+  return role === Role.ADMIN || role === Role.MANAGER;
 };
 
 export const isHierarchicalManager = (role: Role): boolean => {
-  return role === Role.MANAGER || role === Role.AGM || role === Role.DGM;
+  return role === Role.MANAGER;
 };
 
 /**
@@ -76,7 +71,7 @@ export async function canAccessEnquiry(
     return enquiry.assignedToId === user.userId;
   }
 
-  // Manager/AGM/DGM: can access unassigned enquiries, their own, or subordinate enquiries
+  // Manager: can access unassigned enquiries, their own, or subordinate enquiries
   if (isHierarchicalManager(user.role)) {
     if (enquiry.assignedToId === user.userId || enquiry.assignedToId === null) {
       return true;
@@ -114,7 +109,7 @@ export async function buildEnquiryAccessFilter(
     };
   }
 
-  // Manager / AGM / DGM
+  // Manager
   if (isHierarchicalManager(user.role)) {
     const subordinateIds = await getSubordinateUserIds(user.userId);
     const allowedAssigneeIds = [user.userId, ...subordinateIds];

@@ -167,7 +167,7 @@ export const generalRateLimiter = rateLimit({
 export const forgotPasswordIpLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: (req) => {
-    if (req.headers['x-test-bypass-rate-limit'] === 'true') {
+    if (!config.isProduction && req.headers['x-test-bypass-rate-limit'] === 'true') {
       return 10000;
     }
     return 3;
@@ -183,7 +183,7 @@ export const forgotPasswordIpLimiter = rateLimit({
 export const forgotPasswordEmailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: (req) => {
-    if (req.headers['x-test-bypass-rate-limit'] === 'true') {
+    if (!config.isProduction && req.headers['x-test-bypass-rate-limit'] === 'true') {
       return 10000;
     }
     return 3;

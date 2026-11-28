@@ -136,7 +136,7 @@ export class ImportService {
         const matchedByEmail = userByEmail.get(targetSearch);
 
         if (matchedByEmail) {
-          // Hierarchy scoping for Manager/AGM/DGM
+          // Hierarchy scoping for Manager
           if (allowedAssigneeIds && !allowedAssigneeIds.has(matchedByEmail.id)) {
             errors.push({
               row: rowNumber,

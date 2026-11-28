@@ -16,7 +16,7 @@ userRouter.get('/employees', (req, res, next) => {
 // GET /users/:id/profile - Single subordinate profile and metrics for Manager+
 userRouter.get(
   '/:id/profile',
-  requireRole(Role.ADMIN, Role.DGM, Role.AGM, Role.MANAGER),
+  requireRole(Role.ADMIN, Role.MANAGER),
   (req, res, next) => {
     userController.getUserProfile(req, res, next);
   },
@@ -25,6 +25,11 @@ userRouter.get(
 // GET /users - List all users (Admin-only)
 userRouter.get('/', requireRole(Role.ADMIN), (req, res, next) => {
   userController.listUsers(req, res, next);
+});
+
+// PATCH /users/:id - Update user details (name, role, supervisorId) (Admin-only)
+userRouter.patch('/:id', requireRole(Role.ADMIN), (req, res, next) => {
+  userController.updateUser(req, res, next);
 });
 
 // PATCH /users/:id/status - Deactivate or reactivate a user account (Admin-only)

@@ -15,7 +15,7 @@ dashboardRouter.get('/me', (req, res, next) => {
 // 2. GET /dashboard/team - Manager+ team breakdown
 dashboardRouter.get(
   '/team',
-  requireRole(Role.ADMIN, Role.DGM, Role.AGM, Role.MANAGER),
+  requireRole(Role.ADMIN, Role.MANAGER),
   (req, res, next) => {
     dashboardController.getTeamDashboard(req, res, next);
   },

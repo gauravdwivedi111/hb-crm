@@ -222,6 +222,82 @@ export class UserService {
   }
 
   /**
+   * Update user details (name, role, supervisorId) (Admin-only).
+   */
+  public async updateUser(
+    adminUserId: string,
+    targetUserId: string,
+    input: {
+      name?: string;
+      role?: Role;
+      supervisorId?: string | null;
+    },
+  ): Promise<AdminUserItem> {
+    const existingUser = await prisma.user.findUnique({
+      where: { id: targetUserId },
+    });
+
+    if (!existingUser) {
+      throw new NotFoundError('User not found.');
+    }
+
+    // Safeguard: Prevent admin from demoting their own admin role
+    if (adminUserId === targetUserId && input.role && input.role !== Role.ADMIN) {
+      throw new BadRequestError('You cannot change your own Administrator role.');
+    }
+
+    // If supervisorId is provided, validate
+    if (input.supervisorId) {
+      if (input.supervisorId === targetUserId) {
+        throw new BadRequestError('A user cannot be their own supervisor.');
+      }
+      const supervisor = await prisma.user.findUnique({
+        where: { id: input.supervisorId },
+      });
+      if (!supervisor || !supervisor.isActive) {
+        throw new BadRequestError('Assigned supervisor not found or is inactive.');
+      }
+    }
+
+    const newRole = input.role || existingUser.role;
+    // Only employees can have supervisors assigned
+    const finalSupervisorId = newRole === Role.EMPLOYEE
+      ? (input.supervisorId !== undefined ? input.supervisorId : existingUser.supervisorId)
+      : null;
+
+    const updated = await prisma.user.update({
+      where: { id: targetUserId },
+      data: {
+        ...(input.name && { name: input.name.trim() }),
+        ...(input.role && { role: input.role }),
+        supervisorId: finalSupervisorId,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        supervisorId: true,
+        supervisor: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            role: true,
+          },
+        },
+        failedLoginCount: true,
+        lockedUntil: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    return updated;
+  }
+
+  /**
    * Delete a user account permanently (Admin-only).
    * Prevents self-deletion by the requesting administrator.
    * Checks for immutable historical records (created enquiries, activities, quotations, status changes, audit logs).

@@ -20,6 +20,7 @@ import {
 } from '../utils/errors.js';
 import { emailService } from './email.service.js';
 import { settingsService } from './settings.service.js';
+import { config } from '../config/env.js';
 
 export interface InlineCustomerInput {
   name: string;
@@ -149,18 +150,24 @@ export class EnquiryService {
         throw new BadRequestError('Referenced customer does not exist.');
       }
 
-      // 1. Generate next sequential enquiryCode
-      const allEnquiryCodes = await tx.enquiry.findMany({
+      // 1. Generate next sequential enquiryCode via recent indexed records
+      const recentEnquiries = await tx.enquiry.findMany({
         where: { enquiryCode: { not: null } },
+        orderBy: { createdAt: 'desc' },
+        take: 25,
         select: { enquiryCode: true },
       });
       let maxNum = 1000;
-      for (const item of allEnquiryCodes) {
+      for (const item of recentEnquiries) {
         const match = item.enquiryCode ? item.enquiryCode.match(/ENQ-(\d+)/) : null;
         if (match && match[1]) {
           const n = parseInt(match[1], 10);
           if (!isNaN(n) && n > maxNum) maxNum = n;
         }
+      }
+      if (maxNum === 1000) {
+        const count = await tx.enquiry.count();
+        maxNum = 1000 + count;
       }
       const nextCode = `ENQ-${maxNum + 1}`;
 
@@ -256,7 +263,7 @@ export class EnquiryService {
       void emailService.sendEmail(
         result.assignedTo.email,
         `[HB CRM] New Enquiry Assigned: ${targetLabel}`,
-        `Hello ${result.assignedTo.name},\n\nYou have been assigned a new enquiry: "${targetLabel}".\n\nPriority: ${result.priority}\n\nPlease log in to HB CRM to review details and begin follow-up:\nhttp://localhost:5173/enquiries/${result.id}\n\nBest regards,\nHB CRM Notifications`,
+        `Hello ${result.assignedTo.name},\n\nYou have been assigned a new enquiry: "${targetLabel}".\n\nPriority: ${result.priority}\n\nPlease log in to HB CRM to review details and begin follow-up:\n${config.frontendUrl}/enquiries/${result.id}\n\nBest regards,\nHB CRM Notifications`,
       ).catch((err) => console.error('[Enquiry] Failed to dispatch creation assignment email:', err));
     }
 
@@ -623,9 +630,7 @@ export class EnquiryService {
       }
     } else if (
       user.role === Role.ADMIN ||
-      user.role === Role.MANAGER ||
-      user.role === Role.AGM ||
-      user.role === Role.DGM
+      user.role === Role.MANAGER
     ) {
       // Manager+ logic allowed as today
     } else {

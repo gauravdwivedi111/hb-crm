@@ -22,7 +22,7 @@ attachmentRouter.get('/:id/download', (req, res, next) => {
 // 3. DELETE /attachments/:id - Hard delete attachment (Manager+ only)
 attachmentRouter.delete(
   '/:id',
-  requireRole(Role.ADMIN, Role.DGM, Role.AGM, Role.MANAGER),
+  requireRole(Role.ADMIN, Role.MANAGER),
   (req, res, next) => {
     attachmentController.delete(req, res, next);
   },
