@@ -116,35 +116,83 @@ export class GstService {
     }
 
     try {
-      // Primary URL for gst-return-status is /free/gstin/{gstin}
-      const primaryUrl = `https://${config.gst.rapidApiHost}/free/gstin/${cleanGst}`;
-      console.info(`[GST] Querying live GST data from ${primaryUrl}...`);
+      // Prioritize v2 endpoint (/api/v2/profile/{gstin}), then fallback to legacy v1 paths
+      const candidatePaths = [
+        `/api/v2/profile/${cleanGst}`,
+        `/free/gstin/${cleanGst}`,
+        `/gstin/${cleanGst}`,
+      ];
 
-      let res = await fetch(primaryUrl, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-rapidapi-key': config.gst.rapidApiKey,
-          'x-rapidapi-host': config.gst.rapidApiHost,
-        },
-      });
+      let res: Response | null = null;
+      let lastStatus = 0;
+      let lastBodyText = '';
 
-      if (res.status === 404) {
-        const fallbackUrl = `https://${config.gst.rapidApiHost}/gstin/${cleanGst}`;
-        console.info(`[GST] Primary path returned 404, attempting fallback path: ${fallbackUrl}...`);
-        res = await fetch(fallbackUrl, {
-          method: 'GET',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-rapidapi-key': config.gst.rapidApiKey,
-            'x-rapidapi-host': config.gst.rapidApiHost,
-          },
-        });
+      for (const path of candidatePaths) {
+        const url = `https://${config.gst.rapidApiHost}${path}`;
+        console.info(`[GST] Querying live GST data from ${url}...`);
+
+        try {
+          const attemptRes = await fetch(url, {
+            method: 'GET',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-rapidapi-key': config.gst.rapidApiKey,
+              'x-rapidapi-host': config.gst.rapidApiHost,
+            },
+          });
+
+          // Handle 202 DATA_NOT_READY (provider queued live retrieval, wait and retry once)
+          if (attemptRes.status === 202) {
+            console.info(`[GST] Received 202 DATA_NOT_READY for ${cleanGst}, waiting 1.5s for ready state...`);
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            const retryRes = await fetch(url, {
+              method: 'GET',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-rapidapi-key': config.gst.rapidApiKey,
+                'x-rapidapi-host': config.gst.rapidApiHost,
+              },
+            });
+            if (retryRes.ok) {
+              res = retryRes;
+              break;
+            }
+          }
+
+          if (attemptRes.ok) {
+            res = attemptRes;
+            break;
+          }
+
+          lastStatus = attemptRes.status;
+          lastBodyText = await attemptRes.text();
+          console.warn(`[GST] Path ${path} returned status ${lastStatus}: ${lastBodyText.substring(0, 200)}`);
+
+          // Stop if auth failed so we don't spam bad credentials
+          if (lastStatus === 401 || lastStatus === 403) {
+            break;
+          }
+        } catch (fetchErr) {
+          console.warn(`[GST] Request to ${url} failed:`, fetchErr);
+        }
       }
 
-      if (!res.ok) {
-        const errorText = await res.text();
-        console.error(`[GST] RapidAPI returned status ${res.status}: ${errorText}`);
+      if (!res || !res.ok) {
+        console.error(`[GST] All RapidAPI paths failed. Last status: ${lastStatus}`);
+
+        let userMsg = `RapidAPI returned status ${lastStatus || 404}.`;
+        const lowerBody = (lastBodyText || '').toLowerCase();
+
+        if (lastStatus === 401 || lastStatus === 403) {
+          userMsg = 'Invalid RapidAPI key or monthly subscription limit reached. Please verify your RapidAPI credentials.';
+        } else if (lastStatus === 429) {
+          userMsg = 'RapidAPI rate limit reached. Please wait a moment and try again.';
+        } else if (lowerBody.includes('not found') || lowerBody.includes('not_found') || lowerBody.includes('invalid')) {
+          userMsg = `GSTIN ${cleanGst} was not found in the active taxpayer database. Please verify the GST number.`;
+        } else if (lastStatus === 404) {
+          userMsg = 'The GST profile endpoint returned 404. Please check that your RapidAPI plan for "GST Return Status" is active or verify the GST number.';
+        }
+
         return {
           success: false,
           configured: true,
@@ -152,7 +200,7 @@ export class GstService {
           pan,
           state: offlineState,
           constitution: offlineConstitution,
-          message: `RapidAPI returned status ${res.status}. Please check your RapidAPI key or plan limits.`,
+          message: userMsg,
         };
       }
 
@@ -161,34 +209,48 @@ export class GstService {
 
       const getString = (val: unknown): string => (typeof val === 'string' ? val.trim() : '');
 
-      // Extract Legal Name and Trade Name (handle various API schemas)
+      // Extract Legal Name and Trade Name (handle v2 and v1 schemas)
       const legalName = (
+        getString(payload.legal_name) ||
         getString(payload.lgnm) ||
         getString(payload.legalName) ||
-        getString(payload.legal_name) ||
-        getString(payload.tradeName) ||
-        getString(payload.trade_name)
+        getString(payload.trade_name) ||
+        getString(payload.tradeName)
       );
 
       const tradeName = (
-        getString(payload.tradeName) ||
         getString(payload.trade_name) ||
+        getString(payload.tradeName) ||
         getString(payload.trade_nam) ||
         getString(payload.lgnm) ||
+        getString(payload.legal_name) ||
         getString(payload.legalName)
       );
 
-      const status = (getString(payload.sts) || getString(payload.status) || getString(payload.current_status) || 'Active');
+      const status = (
+        getString(payload.status) ||
+        getString(payload.sts) ||
+        getString(payload.current_status) ||
+        'Active'
+      );
+
       const constitution = (
-        getString(payload.ctb) ||
+        getString(payload.constitution_of_business) ||
         getString(payload.constitution) ||
+        getString(payload.ctb) ||
         getString(payload.entity_type) ||
         offlineConstitution
       );
-      const registrationDate = (payload.rgdt || payload.registrationDate || payload.registration_date) as string | undefined;
 
-      // Extract & Format Principal Place of Business Address
+      const registrationDate = (
+        payload.registration_date ||
+        payload.registrationDate ||
+        payload.rgdt
+      ) as string | undefined;
+
+      // Extract & Format Principal Place of Business Address (handle v2 and v1 schemas)
       const rawAddr = (
+        payload.principal_place_of_business ||
         payload.adr ||
         (payload.pradr as Record<string, unknown> | undefined)?.addr ||
         payload.principal_address ||
@@ -210,13 +272,13 @@ export class GstService {
         fullAddress = rawAddr.trim();
       } else if (typeof rawAddr === 'object' && rawAddr !== null) {
         const addrObj = rawAddr as Record<string, unknown>;
-        buildingNumber = (getString(addrObj.bno) || getString(addrObj.buildingNumber));
-        buildingName = (getString(addrObj.bnm) || getString(addrObj.buildingName));
-        street = (getString(addrObj.st) || getString(addrObj.street));
-        locality = (getString(addrObj.loc) || getString(addrObj.locality) || getString(addrObj.city));
+        buildingNumber = (getString(addrObj.bno) || getString(addrObj.building_number) || getString(addrObj.buildingNumber));
+        buildingName = (getString(addrObj.bnm) || getString(addrObj.building_name) || getString(addrObj.buildingName));
+        street = (getString(addrObj.st) || getString(addrObj.street_name) || getString(addrObj.street));
+        locality = (getString(addrObj.loc) || getString(addrObj.locality) || getString(addrObj.city) || getString(addrObj.location));
         district = (getString(addrObj.dst) || getString(addrObj.district));
-        state = (getString(addrObj.stcd) || getString(addrObj.state) || offlineState);
-        pincode = (getString(addrObj.pncd) || getString(addrObj.pincode) || getString(addrObj.postalCode));
+        state = (getString(addrObj.stcd) || getString(addrObj.state_name) || getString(addrObj.state) || offlineState);
+        pincode = (getString(addrObj.pncd) || getString(addrObj.pin_code) || getString(addrObj.pincode) || getString(addrObj.postalCode));
 
         const addressComponents = [
           buildingNumber ? `${buildingNumber}` : '',
