@@ -16,6 +16,15 @@ export const inlineCustomerSchema = z.object({
   notes: z.string().trim().optional().nullable(),
 });
 
+export const prioritySchema = z.preprocess(
+  (val) => {
+    if (val === '' || val === null || val === undefined) return undefined;
+    if (typeof val === 'string') return val.trim().toUpperCase();
+    return val;
+  },
+  z.nativeEnum(Priority, { message: 'Invalid priority value' }).optional()
+);
+
 export const createEnquirySchema = z
   .object({
     customerId: z.string().trim().optional().nullable(),
@@ -27,7 +36,7 @@ export const createEnquirySchema = z
     gstNumber: z.string().trim().optional().nullable(),
     source: z.string().trim().optional().nullable(),
     product: z.string().trim().optional().nullable(),
-    priority: z.nativeEnum(Priority, { message: 'Invalid priority value' }).optional(),
+    priority: prioritySchema,
     expectedValue: z.union([z.number(), z.string()]).optional().nullable(),
     remarks: z.string().trim().optional().nullable(),
     assignedToId: z.string().trim().optional().nullable(),
@@ -41,7 +50,7 @@ export const listEnquiriesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(100).default(10),
   status: z.nativeEnum(EnquiryStatus).optional(),
-  priority: z.nativeEnum(Priority).optional(),
+  priority: prioritySchema,
   assignedToId: z.string().trim().optional(),
   customerId: z.string().trim().optional(),
   search: z.string().trim().optional(),
@@ -49,7 +58,7 @@ export const listEnquiriesQuerySchema = z.object({
 
 export const exportEnquiriesQuerySchema = z.object({
   status: z.nativeEnum(EnquiryStatus).optional(),
-  priority: z.nativeEnum(Priority).optional(),
+  priority: prioritySchema,
   assignedToId: z.string().trim().optional(),
   customerId: z.string().trim().optional(),
   search: z.string().trim().optional(),
@@ -63,7 +72,7 @@ export const updateEnquirySchema = z
     gstNumber: z.string().trim().optional().nullable(),
     source: z.string().trim().optional().nullable(),
     product: z.string().trim().optional().nullable(),
-    priority: z.nativeEnum(Priority).optional(),
+    priority: prioritySchema,
     expectedValue: z.union([z.number(), z.string()]).optional().nullable(),
     remarks: z.string().trim().optional().nullable(),
     // Strictly prevent status or assignedToId on this endpoint

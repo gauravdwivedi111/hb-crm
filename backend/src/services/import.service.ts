@@ -105,7 +105,7 @@ export class ImportService {
         } else {
           errors.push({
             row: rowNumber,
-            reason: `Invalid priority: "${data.priority}". Must be LOW, MEDIUM, or HIGH.`,
+            reason: `Invalid priority: "${data.priority}". Must be LOW, MEDIUM, HIGH, or URGENT.`,
           });
           skipped++;
           continue;

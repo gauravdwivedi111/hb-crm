@@ -1,0 +1,2 @@
+-- AlterEnum
+ALTER TYPE "Priority" ADD VALUE IF NOT EXISTS 'URGENT';

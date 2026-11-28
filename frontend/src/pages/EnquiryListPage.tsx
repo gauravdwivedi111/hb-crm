@@ -416,7 +416,7 @@ export const EnquiryListPage: React.FC = () => {
         gstNumber: cleanGst,
         product: formData.product?.trim() || undefined,
         source: formData.source?.trim() || undefined,
-        priority: formData.priority,
+        priority: (formData.priority as Priority) || 'MEDIUM',
         expectedValue: formData.expectedValue ? Number(formData.expectedValue) : undefined,
         remarks: formData.remarks?.trim() || undefined,
         assignedToId: isManagerPlus && formData.assignedToId ? formData.assignedToId : undefined,
