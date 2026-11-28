@@ -1,7 +1,13 @@
 import dotenv from 'dotenv';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
-// Load .env from backend root
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const backendRoot = path.resolve(__dirname, '..', '..');
+
+// Load .env from backend root first, fallback to process.cwd()
+dotenv.config({ path: path.resolve(backendRoot, '.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 
 const jwtAccessSecret = process.env.JWT_ACCESS_SECRET;

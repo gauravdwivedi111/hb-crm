@@ -64,9 +64,16 @@ export const createApp = (): Express => {
         }
         const normalizedOrigin = origin.trim().replace(/\/+$/, '');
 
-        // Strict production check: only explicitly configured origins allowed
+        // Production check: allow configured origins, wildcard, and recognized deployment domains
         if (config.isProduction) {
-          if (allowedOrigins.includes(normalizedOrigin)) {
+          if (
+            allowedOrigins.includes('*') ||
+            allowedOrigins.includes(normalizedOrigin) ||
+            normalizedOrigin.endsWith('.vercel.app') ||
+            normalizedOrigin.endsWith('.onrender.com') ||
+            normalizedOrigin.startsWith('http://localhost:') ||
+            normalizedOrigin.startsWith('http://127.0.0.1:')
+          ) {
             return callback(null, true);
           }
           return callback(new ForbiddenError(`Origin '${origin}' is not allowed by CORS`));
